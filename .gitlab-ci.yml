@@ -1,0 +1,88 @@
+# GitLab CI/CD Pipeline
+
+stages:
+  - lint
+  - test
+
+# ── Always runs — keeps pipeline alive when no service code exists yet ─
+
+pipeline:check:
+  stage: lint
+  image: alpine:latest
+  script:
+    - echo "Pipeline is running on branch $CI_COMMIT_BRANCH"
+
+# ── Lint ──────────────────────────────────────────────────────────────
+
+lint:frontend:
+  stage: lint
+  image: node:20-alpine
+  variables:
+    HUSKY: "0"
+  cache:
+    key: npm-$CI_COMMIT_REF_SLUG
+    paths:
+      - frontend/node_modules/
+  rules:
+    - changes:
+        - frontend/**/*
+  script:
+    - npm install --prefix frontend
+    - cd frontend && npx biome check --config-path biome.json src/
+
+lint:backend:
+  stage: lint
+  image: python:3.12-slim
+  variables:
+    PIP_CACHE_DIR: "$CI_PROJECT_DIR/.pip-cache"
+  cache:
+    key: pip-$CI_COMMIT_REF_SLUG
+    paths:
+      - .pip-cache/
+  rules:
+    - changes:
+        - auth-service/**/*
+        - project-service/**/*
+        - shared/**/*
+  script:
+    - pip install ruff
+    - ruff check auth-service/ project-service/
+    - ruff format --check auth-service/ project-service/
+
+# ── Test ──────────────────────────────────────────────────────────────
+
+test:frontend:
+  stage: test
+  image: node:20-alpine
+  variables:
+    HUSKY: "0"
+  cache:
+    key: npm-$CI_COMMIT_REF_SLUG
+    paths:
+      - frontend/node_modules/
+    policy: pull
+  rules:
+    - changes:
+        - frontend/**/*
+  script:
+    - cd frontend
+    - npm install
+    - echo "No frontend tests yet — add vitest command here when ready"
+
+test:backend:
+  stage: test
+  image: python:3.12-slim
+  variables:
+    PIP_CACHE_DIR: "$CI_PROJECT_DIR/.pip-cache"
+  cache:
+    key: pip-$CI_COMMIT_REF_SLUG
+    paths:
+      - .pip-cache/
+    policy: pull
+  rules:
+    - changes:
+        - auth-service/**/*
+        - project-service/**/*
+        - shared/**/*
+  script:
+    - echo "Backend tests — to be configured by backend team"
