@@ -10,7 +10,6 @@ Public endpoints (no JWT required):
   GET  /.well-known/jwks.json           — RSA public key for token verification
 """
 
-import hashlib
 from typing import Any
 
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Response, status
@@ -20,8 +19,6 @@ from app.config import settings
 from app.db.session import get_db
 from app.dependencies import get_current_token_payload
 from app.redis.client import get_redis
-from app.repositories.token_repo import TokenRepository
-from app.repositories.user_repo import UserRepository
 from app.schemas.auth import (
     LoginRequest,
     PasswordResetConfirmRequest,
@@ -31,8 +28,7 @@ from app.schemas.auth import (
     TokenResponse,
 )
 from app.services import auth_service
-from app.services.jwt_handler import get_jwks, issue_access_token
-from app.services.token_service import rotate_refresh_token
+from app.services.jwt_handler import get_jwks
 
 auth_router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -176,18 +172,11 @@ async def refresh(
             detail="Refresh token cookie is missing.",
         )
 
-    new_raw_refresh = await rotate_refresh_token(refresh_token, session, redis)
-
-    token_hash = hashlib.sha256(new_raw_refresh.encode()).hexdigest()
-    db_token = await TokenRepository(session).get_by_hash(token_hash)
-    user = await UserRepository(session).get_by_id(db_token.user_id)  # type: ignore[union-attr]
-
-    access_token = issue_access_token(
-        user_id=str(user.id),  # type: ignore[union-attr]
-        email=user.email,  # type: ignore[union-attr]
-        role=user.role_code,  # type: ignore[union-attr]
+    access_token, new_raw_refresh = await auth_service.refresh_tokens(
+        raw_refresh_token=refresh_token,
+        session=session,
+        redis=redis,
     )
-
     _set_refresh_cookie(response, new_raw_refresh)
     return TokenResponse(access_token=access_token)
 

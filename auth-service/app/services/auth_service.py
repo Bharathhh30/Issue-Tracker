@@ -1,5 +1,6 @@
 """Authentication business logic — register, login, logout, and password reset."""
 
+import hashlib
 import uuid
 from datetime import UTC, datetime
 
@@ -22,6 +23,7 @@ from app.services.token_service import (
     consume_password_reset_token,
     create_refresh_token,
     revoke_refresh_token,
+    rotate_refresh_token,
     store_password_reset_token,
 )
 
@@ -251,3 +253,47 @@ async def confirm_password_reset(
     token_repo = TokenRepository(session)
     await token_repo.revoke_all_for_user(user_id)
     await session.commit()
+
+
+async def refresh_tokens(
+    raw_refresh_token: str,
+    session: AsyncSession,
+    redis: object,
+) -> tuple[str, str]:
+    """Rotate the refresh token and issue a new RS256 access token.
+
+    Delegates rotation (reuse detection, revocation, re-issuance) to
+    token_service. After rotation the new DB record is used to resolve
+    the owning user for claim population.
+
+    Args:
+        raw_refresh_token: Raw refresh token string from the client cookie.
+        session: Active AsyncSession.
+        redis: Active Redis client.
+
+    Returns:
+        A tuple of (access_token, new_raw_refresh_token). The router is
+        responsible for writing the new raw token back to the cookie.
+
+    Raises:
+        401 Unauthorized — token expired, already rotated, or reuse detected.
+        401 Unauthorized — owning account is deactivated.
+    """
+    new_raw_refresh = await rotate_refresh_token(raw_refresh_token, session, redis)
+
+    token_hash = hashlib.sha256(new_raw_refresh.encode()).hexdigest()
+    db_token = await TokenRepository(session).get_by_hash(token_hash)
+    user = await UserRepository(session).get_by_id(db_token.user_id)  # type: ignore[union-attr]
+
+    if not user or not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Account is deactivated.",
+        )
+
+    access_token = issue_access_token(
+        user_id=str(user.id),
+        email=user.email,
+        role=user.role_code,
+    )
+    return access_token, new_raw_refresh
