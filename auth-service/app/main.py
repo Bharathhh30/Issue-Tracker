@@ -23,7 +23,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     On shutdown: closes the Redis pool cleanly.
     """
     if settings.ENVIRONMENT == "development":
-        run_migrations()
+        await run_migrations()
 
     await get_redis_pool()
     yield

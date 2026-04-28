@@ -64,6 +64,21 @@ class UserRepository:
         result = await self.session.execute(select(User).where(User.id == user_id))
         return result.scalar_one_or_none()
 
+    async def get_by_ids(self, user_ids: list[uuid.UUID]) -> list[User]:
+        """Fetch multiple users by a list of UUID primary keys.
+
+        Args:
+            user_ids: List of UUIDs to look up. Duplicates are handled by the caller.
+
+        Returns:
+            List of matching User instances. Missing IDs produce no error — they are
+            simply absent from the result.
+        """
+        if not user_ids:
+            return []
+        result = await self.session.execute(select(User).where(User.id.in_(user_ids)))
+        return list(result.scalars().all())
+
     async def create(
         self,
         email: str,
