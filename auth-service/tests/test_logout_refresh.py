@@ -31,7 +31,7 @@ async def test_logout_success(client):
 @pytest.mark.asyncio
 async def test_logout_no_token(client):
     response = await client.post(LOGOUT_URL)
-    assert response.status_code == 403
+    assert response.status_code == 401
 
 
 @pytest.mark.asyncio
