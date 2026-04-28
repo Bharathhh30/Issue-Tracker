@@ -1,0 +1,36 @@
+[project]
+name = "project-service"
+version = "0.1.0"
+description = "Issue Tracker — Project Service microservice"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi",
+    "uvicorn[standard]",
+    "sqlalchemy[asyncio]",
+    "asyncpg",
+    "pydantic",
+    "pydantic-settings",
+    "alembic",
+    "redis[hiredis]",
+    "python-jose[cryptography]",
+    "httpx",
+    "python-multipart",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest",
+    "pytest-asyncio",
+    "httpx",
+    "ruff",
+]
+
+[tool.ruff]
+line-length = 88
+target-version = "py312"
+
+[tool.ruff.format]
+quote-style = "double"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
