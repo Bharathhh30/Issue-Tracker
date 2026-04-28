@@ -16,6 +16,7 @@ class ProjectRoleResponse(BaseModel):
     id: uuid.UUID
     code: str
     label: str
+    project_id: uuid.UUID | None
 
 
 class ProjectMemberResponse(BaseModel):
@@ -51,3 +52,8 @@ class ProjectListResponse(BaseModel):
     owner_id: uuid.UUID
     is_archived: bool
     created_at: datetime
+
+
+class AddMemberRequest(BaseModel):
+    user_id: uuid.UUID
+    role_code: str = Field(..., min_length=1, max_length=50)

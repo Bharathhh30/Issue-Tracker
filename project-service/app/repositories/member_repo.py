@@ -10,10 +10,14 @@ from app.models.project import ProjectMember, ProjectRole
 async def get_role_by_code(
     session: AsyncSession,
     code: str,
+    project_id: uuid.UUID | None = None,
 ) -> ProjectRole | None:
-    result = await session.execute(
-        select(ProjectRole).where(ProjectRole.code == code),
-    )
+    stmt = select(ProjectRole).where(ProjectRole.code == code)
+    if project_id is not None:
+        stmt = stmt.where(ProjectRole.project_id == project_id)
+    else:
+        stmt = stmt.where(ProjectRole.project_id.is_(None))
+    result = await session.execute(stmt)
     return result.scalar_one_or_none()
 
 

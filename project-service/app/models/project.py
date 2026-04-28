@@ -15,8 +15,13 @@ class ProjectRole(Base):
         primary_key=True,
         server_default=text("gen_random_uuid()"),
     )
-    code: Mapped[str] = mapped_column(String(50), unique=True, nullable=False)
+    code: Mapped[str] = mapped_column(String(50), nullable=False)
     label: Mapped[str] = mapped_column(String(100), nullable=False)
+    project_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid,
+        ForeignKey("projects.id", ondelete="CASCADE"),
+        nullable=True,
+    )
     can_write_issues: Mapped[bool] = mapped_column(
         Boolean, server_default=text("false"), nullable=False
     )
@@ -27,6 +32,10 @@ class ProjectRole(Base):
         Boolean, server_default=text("false"), nullable=False
     )
 
+    project: Mapped["Project | None"] = relationship(
+        back_populates="roles",
+        foreign_keys=[project_id],
+    )
     members: Mapped[list["ProjectMember"]] = relationship(back_populates="role")
 
 
@@ -62,6 +71,12 @@ class Project(Base):
     members: Mapped[list["ProjectMember"]] = relationship(
         back_populates="project",
         cascade="all, delete-orphan",
+        foreign_keys="[ProjectMember.project_id]",
+    )
+    roles: Mapped[list["ProjectRole"]] = relationship(
+        back_populates="project",
+        cascade="all, delete-orphan",
+        foreign_keys="[ProjectRole.project_id]",
     )
 
 
