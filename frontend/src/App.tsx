@@ -1,7 +1,9 @@
-export const App = () => {
-  return (
-    <div className="flex min-h-screen items-center justify-center">
-      <h1 className="text-4xl font-bold">Issue Tracker</h1>
-    </div>
-  );
-};
+import { RouterProvider } from "react-router-dom";
+import { router } from "./router";
+import "./index.css";
+
+function App() {
+  return <RouterProvider router={router} />;
+}
+
+export default App;
