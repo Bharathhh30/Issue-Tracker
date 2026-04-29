@@ -30,6 +30,7 @@ services:
       - "5433:5432"
     volumes:
       - project_db_data:/var/lib/postgresql/data
+      - ./infra/postgres/init-project-db.sql:/docker-entrypoint-initdb.d/init-project-db.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d project_db"]
       interval: 5s

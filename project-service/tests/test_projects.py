@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -13,7 +13,6 @@ from tests.conftest import (
     StubProjectMember,
     StubProjectRole,
 )
-
 
 # ===================================================================
 # GET /health
@@ -336,7 +335,7 @@ class TestAuthDependency:
 
     async def test_expired_token_rejected(self, unauthed_client):
         """An expired JWT must be rejected with 401."""
-        from datetime import datetime, timezone
+        from datetime import datetime
 
         from jose import jwt as jose_jwt
 
@@ -345,8 +344,8 @@ class TestAuthDependency:
         payload = {
             "user_id": str(TEST_USER_ID),
             "role": "USER",
-            "iat": datetime(2020, 1, 1, tzinfo=timezone.utc),
-            "exp": datetime(2020, 1, 2, tzinfo=timezone.utc),
+            "iat": datetime(2020, 1, 1, tzinfo=UTC),
+            "exp": datetime(2020, 1, 2, tzinfo=UTC),
         }
         expired_token = jose_jwt.encode(payload, TEST_PRIVATE_PEM, algorithm="RS256")
 
@@ -372,7 +371,7 @@ class TestAuthDependency:
         payload = {
             "user_id": str(TEST_USER_ID),
             "role": "USER",
-            "exp": datetime(2099, 1, 1, tzinfo=timezone.utc),
+            "exp": datetime(2099, 1, 1, tzinfo=UTC),
         }
         bad_token = jose_jwt.encode(payload, other_pem, algorithm="RS256")
 
@@ -390,7 +389,7 @@ class TestAuthDependency:
 
         payload = {
             "role": "USER",
-            "exp": datetime(2099, 1, 1, tzinfo=timezone.utc),
+            "exp": datetime(2099, 1, 1, tzinfo=UTC),
         }
         token = jose_jwt.encode(payload, TEST_PRIVATE_PEM, algorithm="RS256")
 
@@ -408,7 +407,7 @@ class TestAuthDependency:
 
         payload = {
             "user_id": str(TEST_USER_ID),
-            "exp": datetime(2099, 1, 1, tzinfo=timezone.utc),
+            "exp": datetime(2099, 1, 1, tzinfo=UTC),
         }
         token = jose_jwt.encode(payload, TEST_PRIVATE_PEM, algorithm="RS256")
 
@@ -427,7 +426,7 @@ class TestAuthDependency:
         payload = {
             "user_id": "not-a-valid-uuid",
             "role": "USER",
-            "exp": datetime(2099, 1, 1, tzinfo=timezone.utc),
+            "exp": datetime(2099, 1, 1, tzinfo=UTC),
         }
         token = jose_jwt.encode(payload, TEST_PRIVATE_PEM, algorithm="RS256")
 
