@@ -1,7 +1,8 @@
+import { useAuthInit } from "@/hooks/useAuthInit";
+import { router } from "@/router";
+import { RouterProvider } from "react-router-dom";
+
 export const App = () => {
-  return (
-    <div className="flex min-h-screen items-center justify-center">
-      <h1 className="text-4xl font-bold">Issue Tracker</h1>
-    </div>
-  );
+  useAuthInit();
+  return <RouterProvider router={router} future={{ v7_startTransition: true }} />;
 };

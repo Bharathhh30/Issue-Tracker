@@ -13,5 +13,5 @@ repos:
         name: Biome lint + format (frontend)
         language: system
         entry: npx biome check --write --config-path frontend/biome.json
-        files: ^frontend/.*\.[jt]sx?$
+        files: ^frontend/.*\.[jt]sx?$|^frontend/.*\.css$
         pass_filenames: true
