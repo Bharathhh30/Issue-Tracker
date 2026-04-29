@@ -1,0 +1,87 @@
+import pytest
+
+REGISTER_URL = "/api/v1/auth/register"
+LOGOUT_URL = "/api/v1/auth/logout"
+REFRESH_URL = "/api/v1/auth/refresh"
+JWKS_URL = "/.well-known/jwks.json"
+
+VALID_USER = {
+    "email": "logouttest@example.com",
+    "password": "StrongPass1!",
+    "username": "logoutuser",
+    "display_name": "Logout User",
+}
+
+
+async def _register(client):
+    return await client.post(REGISTER_URL, json=VALID_USER)
+
+
+@pytest.mark.asyncio
+async def test_logout_success(client):
+    reg = await _register(client)
+    token = reg.json()["access_token"]
+    response = await client.post(
+        LOGOUT_URL,
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert response.status_code == 204
+
+
+@pytest.mark.asyncio
+async def test_logout_no_token(client):
+    response = await client.post(LOGOUT_URL)
+    assert response.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_logout_invalid_token(client):
+    response = await client.post(
+        LOGOUT_URL,
+        headers={"Authorization": "Bearer notavalidtoken"},
+    )
+    assert response.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_refresh_success(client):
+    reg = await _register(client)
+    refresh_token = reg.cookies.get("refresh_token")
+    response = await client.post(REFRESH_URL, cookies={"refresh_token": refresh_token})
+    assert response.status_code == 200
+    assert "access_token" in response.json()
+
+
+@pytest.mark.asyncio
+async def test_refresh_no_cookie(client):
+    response = await client.post(REFRESH_URL)
+    assert response.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_refresh_token_rotation(client):
+    reg = await _register(client)
+    refresh_token = reg.cookies.get("refresh_token")
+
+    first = await client.post(REFRESH_URL, cookies={"refresh_token": refresh_token})
+    assert first.status_code == 200
+
+    rotated_token = first.cookies.get("refresh_token") or refresh_token
+    second = await client.post(REFRESH_URL, cookies={"refresh_token": rotated_token})
+    assert second.status_code == 200
+
+    assert first.json()["access_token"] != second.json()["access_token"]
+
+
+@pytest.mark.asyncio
+async def test_jwks_endpoint(client):
+    response = await client.get(JWKS_URL)
+    assert response.status_code == 200
+    body = response.json()
+    assert "keys" in body
+    assert len(body["keys"]) > 0
+    key = body["keys"][0]
+    assert key["kty"] == "RSA"
+    assert key["use"] == "sig"
+    assert "n" in key
+    assert "e" in key

@@ -1,0 +1,38 @@
+"""Application settings loaded from environment variables via pydantic-settings."""
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Typed configuration for auth-service.
+
+    All values are resolved from the .env file at startup. Fields with no
+    default are required — the service will refuse to start if they are absent.
+    Never hardcode secrets — always use environment variables.
+    """
+
+    model_config = SettingsConfigDict(
+        env_file=".env", env_file_encoding="utf-8", extra="ignore"
+    )
+
+    ENVIRONMENT: str = "development"
+    DATABASE_URL: str = "postgresql+asyncpg://postgres:postgres@localhost:5432/auth_db"
+    REDIS_URL: str = "redis://localhost:6379/1"
+    # RSA PEM strings — required. Stored with literal \n in .env;
+    # call .replace("\\n", "\n") before passing to jose/cryptography.
+    JWT_PRIVATE_KEY: str
+    JWT_PUBLIC_KEY: str
+    ACCESS_TOKEN_EXPIRE_SECONDS: int = 900
+    REFRESH_TOKEN_EXPIRE_DAYS: int = 7
+    PASSWORD_RESET_TOKEN_EXPIRE_SECONDS: int = 900
+    SERVICE_NAME: str = "auth-service"
+    SERVICE_PORT: int = 8001
+    CORS_ORIGINS: str = "http://localhost:3000,http://localhost:5173"
+
+    @property
+    def cors_origins_list(self) -> list[str]:
+        """Split the comma-separated CORS_ORIGINS string into a list."""
+        return [o.strip() for o in self.CORS_ORIGINS.split(",")]
+
+
+settings = Settings()
