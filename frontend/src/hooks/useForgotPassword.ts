@@ -1,3 +1,4 @@
+import { getApiError } from "@/lib/api-client";
 import { authService } from "@/services/auth.service";
 import type { ForgotPasswordPayload } from "@/types/auth";
 import { useState } from "react";
@@ -16,9 +17,7 @@ export const useForgotPassword = () => {
       await authService.forgotPassword(payload);
       setIsSuccess(true);
     } catch (err) {
-      const message =
-        err instanceof Error ? err.message : "Something went wrong. Please try again.";
-      setError(message);
+      setError(getApiError(err, "Something went wrong. Please try again."));
     } finally {
       setIsLoading(false);
     }

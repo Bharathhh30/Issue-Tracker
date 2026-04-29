@@ -1,4 +1,5 @@
-import { Link } from "react-router-dom";
+import { Layout } from "lucide-react";
+import type React from "react";
 
 interface AuthLayoutProps {
   children: React.ReactNode;
@@ -8,54 +9,53 @@ interface AuthLayoutProps {
 
 const AuthLayout = ({ children, title, subtitle }: AuthLayoutProps) => {
   return (
-    <main className="flex min-h-screen bg-zinc-50 dark:bg-zinc-950">
-      {/* Left panel — branding (hidden on mobile) */}
-      <section className="hidden lg:flex lg:w-1/2 flex-col justify-between bg-zinc-900 p-12 text-white">
-        <div>
-          <Link to="/" className="text-2xl font-display font-bold tracking-tight text-amber-500">
-            Issue Tracker
-          </Link>
-        </div>
+    <div className="flex min-h-screen bg-zinc-950 text-white font-sans">
+      {/* LEFT HALF: Branding & Visuals */}
+      <div className="hidden lg:flex lg:w-1/2 flex-col justify-between p-12 bg-zinc-900 border-r border-zinc-800 relative overflow-hidden">
+        <div className="absolute top-0 right-0 w-full h-full bg-[radial-gradient(circle_at_top_right,_var(--tw-gradient-stops))] from-amber-500/10 via-transparent to-transparent opacity-50" />
 
-        <div className="space-y-4">
-          <h1 className="text-display-lg font-display text-white">
-            Track issues,
-            <br />
-            ship faster.
-          </h1>
-          <p className="text-body-lg text-zinc-400 max-w-md">
-            A modern project management tool built for teams who care about clarity and speed.
+        <div className="relative z-10">
+          <div className="flex items-center gap-3 mb-12">
+            <div className="h-10 w-10 rounded-xl bg-amber-600 flex items-center justify-center">
+              <Layout className="h-6 w-6 text-white" />
+            </div>
+            <span className="text-xl font-bold tracking-tight uppercase">IssueTracker</span>
+          </div>
+
+          <h2 className="text-4xl font-black mb-6 leading-tight">
+            Streamline your <br />
+            <span className="text-amber-500">development workflow</span> <br />
+            with precision.
+          </h2>
+          <p className="text-zinc-400 max-w-md text-lg">
+            The all-in-one platform for tracking bugs, managing tasks, and collaborating with your
+            team in real-time.
           </p>
         </div>
 
-        <p className="text-caption text-zinc-500">
-          &copy; {new Date().getFullYear()} Issue Tracker. All rights reserved.
-        </p>
-      </section>
-
-      {/* Right panel — form area */}
-      <section className="flex w-full lg:w-1/2 items-center justify-center p-6 sm:p-12">
-        <div className="w-full max-w-md space-y-8">
-          {/* Mobile logo (hidden on desktop since left panel shows it) */}
-          <div className="lg:hidden">
-            <Link to="/" className="text-xl font-display font-bold text-amber-500">
-              Issue Tracker
-            </Link>
-          </div>
-
-          {/* Page heading */}
-          <div className="space-y-2">
-            <h2 className="text-display-sm font-display text-zinc-900 dark:text-white">{title}</h2>
-            {subtitle && (
-              <p className="text-body-sm text-zinc-500 dark:text-zinc-400">{subtitle}</p>
-            )}
-          </div>
-
-          {/* Form slot */}
-          {children}
+        <div className="relative z-10">
+          <p className="text-sm text-zinc-500 font-medium">
+            &copy; 2024 IssueTracker. All rights reserved.
+          </p>
         </div>
-      </section>
-    </main>
+      </div>
+
+      {/* RIGHT HALF: The Form */}
+      <div className="w-full lg:w-1/2 flex items-center justify-center p-8 bg-zinc-950 relative">
+        <div className="absolute top-0 left-0 w-full h-full bg-[radial-gradient(circle_at_bottom_left,_var(--tw-gradient-stops))] from-zinc-900 via-transparent to-transparent opacity-50" />
+
+        <div className="w-full max-w-[400px] relative z-10">
+          <div className="mb-8">
+            <h1 className="text-3xl font-bold mb-2">{title}</h1>
+            {subtitle && <p className="text-zinc-400">{subtitle}</p>}
+          </div>
+
+          <div className="bg-zinc-900/40 border border-zinc-800/50 p-8 rounded-2xl backdrop-blur-xl shadow-2xl">
+            {children}
+          </div>
+        </div>
+      </div>
+    </div>
   );
 };
 

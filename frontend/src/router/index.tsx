@@ -3,6 +3,8 @@ import LoginPage from "@/pages/auth/LoginPage";
 import RegisterPage from "@/pages/auth/RegisterPage";
 import ResetPasswordPage from "@/pages/auth/ResetPasswordPage";
 import AuthGuard from "@/router/AuthGuard";
+import { authService } from "@/services/auth.service";
+import { useAuthStore } from "@/store/authStore";
 import { createBrowserRouter } from "react-router-dom";
 
 export const router = createBrowserRouter([
@@ -25,10 +27,10 @@ export const router = createBrowserRouter([
               <button
                 type="button"
                 onClick={() => {
-                  localStorage.removeItem("access_token");
-                  window.location.href = "/login";
+                  useAuthStore.getState().clearAuth();
+                  authService.logout();
                 }}
-                className="text-sm font-medium text-amber-600 hover:text-amber-500"
+                className="text-sm font-bold text-amber-600 hover:text-amber-500 transition-colors"
               >
                 Sign out
               </button>

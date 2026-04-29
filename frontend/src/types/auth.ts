@@ -1,8 +1,10 @@
 export interface User {
   id: string;
   email: string;
-  name: string;
-  created_at: string;
+  username: string;
+  display_name: string | null;
+  role_code: string;
+  role_label: string;
 }
 
 export interface LoginPayload {
@@ -13,7 +15,8 @@ export interface LoginPayload {
 export interface RegisterPayload {
   email: string;
   password: string;
-  name: string;
+  username: string;
+  display_name?: string;
 }
 
 export interface ForgotPasswordPayload {
@@ -28,10 +31,6 @@ export interface ResetPasswordPayload {
 export interface AuthResponse {
   access_token: string;
   token_type: string;
-  user: User;
-}
-
-export interface AuthError {
-  message: string;
-  status?: number;
+  expires_in: number;
+  user?: User;
 }

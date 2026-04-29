@@ -4,17 +4,15 @@ import { useForm } from "react-hook-form";
 import { Link } from "react-router-dom";
 import { z } from "zod";
 
-// ── Zod Schema ──────────────────────────────────
 const loginSchema = z.object({
-  email: z.string().min(1, "Email is required").email("Invalid email format"),
+  email: z.string().email("Invalid email format"),
   password: z.string().min(1, "Password is required"),
 });
 
 type LoginFormValues = z.infer<typeof loginSchema>;
 
-// ── Component ───────────────────────────────────
 const LoginForm = () => {
-  const { login, isLoading, error } = useLogin();
+  const { login, isLoading, error, fieldErrors } = useLogin();
 
   const {
     register,
@@ -22,100 +20,82 @@ const LoginForm = () => {
     formState: { errors },
   } = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
-    defaultValues: {
-      email: "",
-      password: "",
-    },
   });
 
-  const onSubmit = async (values: LoginFormValues): Promise<void> => {
-    await login(values);
+  const onSubmit = async (values: LoginFormValues) => {
+    await login({
+      email: values.email.trim().toLowerCase(),
+      password: values.password,
+    });
   };
 
-  return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" noValidate>
-      {/* API error banner */}
-      {error && (
-        <div className="rounded-md bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-800 p-3">
-          <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
-        </div>
-      )}
+  const inputClasses =
+    "h-10 w-full rounded-md border border-zinc-800 bg-zinc-900 px-3 text-sm text-white placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-amber-500";
 
-      {/* Email field */}
-      <div className="space-y-2">
+  return (
+    <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+      {error && <p className="text-sm text-red-500 text-center">{error}</p>}
+      <div className="space-y-1">
         <label
-          htmlFor="login-email"
-          className="block text-sm font-medium text-zinc-700 dark:text-zinc-300"
+          htmlFor="email"
+          className="text-xs font-medium text-zinc-400 uppercase tracking-wider"
         >
           Email
         </label>
         <input
-          id="login-email"
-          type="email"
-          autoComplete="email"
-          placeholder="you@example.com"
-          aria-describedby={errors.email ? "login-email-error" : undefined}
-          className="h-10 w-full rounded-md border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 text-sm text-zinc-900 dark:text-white placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-amber-500 disabled:opacity-50"
-          disabled={isLoading}
+          id="email"
           {...register("email")}
+          type="email"
+          placeholder="you@example.com"
+          className={inputClasses}
+          disabled={isLoading}
         />
-        {errors.email && (
-          <p id="login-email-error" className="text-sm text-red-500">
-            {errors.email.message}
-          </p>
+        {(errors.email || fieldErrors.email) && (
+          <p className="text-xs text-red-500">{errors.email?.message ?? fieldErrors.email}</p>
         )}
       </div>
 
-      {/* Password field */}
-      <div className="space-y-2">
+      <div className="space-y-1">
         <div className="flex items-center justify-between">
           <label
-            htmlFor="login-password"
-            className="block text-sm font-medium text-zinc-700 dark:text-zinc-300"
+            htmlFor="password"
+            className="text-xs font-medium text-zinc-400 uppercase tracking-wider"
           >
             Password
           </label>
           <Link
             to="/forgot-password"
-            className="text-sm text-amber-600 hover:text-amber-500 dark:text-amber-400"
+            title="Forgot password?"
+            className="text-xs text-amber-500 hover:underline"
           >
             Forgot password?
           </Link>
         </div>
         <input
-          id="login-password"
-          type="password"
-          autoComplete="current-password"
-          placeholder="••••••••"
-          aria-describedby={errors.password ? "login-password-error" : undefined}
-          className="h-10 w-full rounded-md border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 text-sm text-zinc-900 dark:text-white placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-amber-500 disabled:opacity-50"
-          disabled={isLoading}
+          id="password"
           {...register("password")}
+          type="password"
+          placeholder="Enter your password"
+          className={inputClasses}
+          disabled={isLoading}
         />
-        {errors.password && (
-          <p id="login-password-error" className="text-sm text-red-500">
-            {errors.password.message}
-          </p>
+        {(errors.password || fieldErrors.password) && (
+          <p className="text-xs text-red-500">{errors.password?.message ?? fieldErrors.password}</p>
         )}
       </div>
 
-      {/* Submit button */}
       <button
         type="submit"
         disabled={isLoading}
-        className="h-10 w-full rounded-md bg-amber-600 text-sm font-medium text-white hover:bg-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+        className="h-10 w-full rounded-md bg-amber-600 text-sm font-bold text-white hover:bg-amber-500 disabled:opacity-50 mt-2"
       >
         {isLoading ? "Signing in..." : "Sign In"}
       </button>
 
-      {/* Register link */}
-      <p className="text-center text-sm text-zinc-500 dark:text-zinc-400">
-        Don&apos;t have an account?{" "}
-        <Link
-          to="/register"
-          className="font-medium text-amber-600 hover:text-amber-500 dark:text-amber-400"
-        >
-          Create one
+      <p className="text-center text-sm text-zinc-500">
+        Don't have an account?{" "}
+        <Link to="/register" className="text-amber-500 hover:underline">
+          Sign Up
         </Link>
       </p>
     </form>

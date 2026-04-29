@@ -4,18 +4,23 @@ import { useForm } from "react-hook-form";
 import { Link } from "react-router-dom";
 import { z } from "zod";
 
-// ── Zod Schema ──────────────────────────────────
+const passwordRules = z
+  .string()
+  .min(10, "Must be at least 10 characters")
+  .regex(/[A-Z]/, "Must contain an uppercase letter")
+  .regex(/[a-z]/, "Must contain a lowercase letter")
+  .regex(/[0-9]/, "Must contain a number")
+  .regex(/[^A-Za-z0-9]/, "Must contain a special character");
+
 const registerSchema = z
   .object({
-    name: z.string().min(2, "Name must be at least 2 characters"),
-    email: z.string().min(1, "Email is required").email("Invalid email format"),
-    password: z
+    username: z
       .string()
-      .min(8, "Password must be at least 8 characters")
-      .regex(/[A-Z]/, "Must contain at least one uppercase letter")
-      .regex(/[a-z]/, "Must contain at least one lowercase letter")
-      .regex(/[0-9]/, "Must contain at least one number")
-      .regex(/[^A-Za-z0-9]/, "Must contain at least one special character"),
+      .min(3, "Must be at least 3 characters")
+      .regex(/^[a-z0-9_]+$/, "Only lowercase letters, numbers, and underscores"),
+    full_name: z.string().min(2, "Must be at least 2 characters"),
+    email: z.string().email("Invalid email format"),
+    password: passwordRules,
     confirmPassword: z.string().min(1, "Please confirm your password"),
   })
   .refine((data) => data.password === data.confirmPassword, {
@@ -25,9 +30,8 @@ const registerSchema = z
 
 type RegisterFormValues = z.infer<typeof registerSchema>;
 
-// ── Component ───────────────────────────────────
 const RegisterForm = () => {
-  const { register: registerUser, isLoading, error } = useRegister();
+  const { register: registerUser, isLoading, error, fieldErrors } = useRegister();
 
   const {
     register,
@@ -35,151 +39,131 @@ const RegisterForm = () => {
     formState: { errors },
   } = useForm<RegisterFormValues>({
     resolver: zodResolver(registerSchema),
-    defaultValues: {
-      name: "",
-      email: "",
-      password: "",
-      confirmPassword: "",
-    },
   });
 
-  const onSubmit = async (values: RegisterFormValues): Promise<void> => {
+  const onSubmit = async (values: RegisterFormValues) => {
     await registerUser({
-      name: values.name,
-      email: values.email,
+      email: values.email.trim().toLowerCase(),
       password: values.password,
+      username: values.username.trim().toLowerCase(),
+      display_name: values.full_name.trim(),
     });
   };
 
-  return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
-      {/* API error banner */}
-      {error && (
-        <div className="rounded-md bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-800 p-3">
-          <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
-        </div>
-      )}
+  const inputClasses =
+    "h-10 w-full rounded-md border border-zinc-800 bg-zinc-900 px-3 text-sm text-white placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-amber-500";
 
-      {/* Name field */}
-      <div className="space-y-2">
+  return (
+    <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+      {error && <p className="text-sm text-red-500 text-center">{error}</p>}
+      <div className="space-y-1">
         <label
-          htmlFor="register-name"
-          className="block text-sm font-medium text-zinc-700 dark:text-zinc-300"
+          htmlFor="username"
+          className="text-xs font-medium text-zinc-400 uppercase tracking-wider"
+        >
+          Username
+        </label>
+        <input
+          id="username"
+          {...register("username")}
+          placeholder="e.g. john_doe"
+          className={inputClasses}
+          disabled={isLoading}
+        />
+        {(errors.username || fieldErrors.username) && (
+          <p className="text-xs text-red-500">{errors.username?.message ?? fieldErrors.username}</p>
+        )}
+      </div>
+
+      <div className="space-y-1">
+        <label
+          htmlFor="full_name"
+          className="text-xs font-medium text-zinc-400 uppercase tracking-wider"
         >
           Full Name
         </label>
         <input
-          id="register-name"
-          type="text"
-          autoComplete="name"
-          placeholder="Jane Doe"
-          aria-describedby={errors.name ? "register-name-error" : undefined}
-          className="h-10 w-full rounded-md border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 text-sm text-zinc-900 dark:text-white placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-amber-500 disabled:opacity-50"
+          id="full_name"
+          {...register("full_name")}
+          placeholder="John Doe"
+          className={inputClasses}
           disabled={isLoading}
-          {...register("name")}
         />
-        {errors.name && (
-          <p id="register-name-error" className="text-sm text-red-500">
-            {errors.name.message}
-          </p>
-        )}
+        {errors.full_name && <p className="text-xs text-red-500">{errors.full_name.message}</p>}
       </div>
 
-      {/* Email field */}
-      <div className="space-y-2">
+      <div className="space-y-1">
         <label
-          htmlFor="register-email"
-          className="block text-sm font-medium text-zinc-700 dark:text-zinc-300"
+          htmlFor="email"
+          className="text-xs font-medium text-zinc-400 uppercase tracking-wider"
         >
           Email
         </label>
         <input
-          id="register-email"
-          type="email"
-          autoComplete="email"
-          placeholder="you@example.com"
-          aria-describedby={errors.email ? "register-email-error" : undefined}
-          className="h-10 w-full rounded-md border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 text-sm text-zinc-900 dark:text-white placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-amber-500 disabled:opacity-50"
-          disabled={isLoading}
+          id="email"
           {...register("email")}
+          type="email"
+          placeholder="you@example.com"
+          className={inputClasses}
+          disabled={isLoading}
         />
-        {errors.email && (
-          <p id="register-email-error" className="text-sm text-red-500">
-            {errors.email.message}
-          </p>
+        {(errors.email || fieldErrors.email) && (
+          <p className="text-xs text-red-500">{errors.email?.message ?? fieldErrors.email}</p>
         )}
       </div>
 
-      {/* Password field */}
-      <div className="space-y-2">
+      <div className="space-y-1">
         <label
-          htmlFor="register-password"
-          className="block text-sm font-medium text-zinc-700 dark:text-zinc-300"
+          htmlFor="password"
+          className="text-xs font-medium text-zinc-400 uppercase tracking-wider"
         >
           Password
         </label>
         <input
-          id="register-password"
-          type="password"
-          autoComplete="new-password"
-          placeholder="••••••••"
-          aria-describedby={errors.password ? "register-password-error" : undefined}
-          className="h-10 w-full rounded-md border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 text-sm text-zinc-900 dark:text-white placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-amber-500 disabled:opacity-50"
-          disabled={isLoading}
+          id="password"
           {...register("password")}
+          type="password"
+          placeholder="Min 10 chars, uppercase, number, symbol"
+          className={inputClasses}
+          disabled={isLoading}
         />
-        {errors.password && (
-          <p id="register-password-error" className="text-sm text-red-500">
-            {errors.password.message}
-          </p>
+        {(errors.password || fieldErrors.password) && (
+          <p className="text-xs text-red-500">{errors.password?.message ?? fieldErrors.password}</p>
         )}
-        <p className="text-xs text-zinc-400 dark:text-zinc-500">
-          Min 8 chars, uppercase, lowercase, number, and special character.
-        </p>
       </div>
 
-      {/* Confirm Password field */}
-      <div className="space-y-2">
+      <div className="space-y-1">
         <label
-          htmlFor="register-confirm-password"
-          className="block text-sm font-medium text-zinc-700 dark:text-zinc-300"
+          htmlFor="confirmPassword"
+          className="text-xs font-medium text-zinc-400 uppercase tracking-wider"
         >
           Confirm Password
         </label>
         <input
-          id="register-confirm-password"
-          type="password"
-          autoComplete="new-password"
-          placeholder="••••••••"
-          aria-describedby={errors.confirmPassword ? "register-confirm-error" : undefined}
-          className="h-10 w-full rounded-md border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 text-sm text-zinc-900 dark:text-white placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-amber-500 disabled:opacity-50"
-          disabled={isLoading}
+          id="confirmPassword"
           {...register("confirmPassword")}
+          type="password"
+          placeholder="Re-enter your password"
+          className={inputClasses}
+          disabled={isLoading}
         />
         {errors.confirmPassword && (
-          <p id="register-confirm-error" className="text-sm text-red-500">
-            {errors.confirmPassword.message}
-          </p>
+          <p className="text-xs text-red-500">{errors.confirmPassword.message}</p>
         )}
       </div>
 
-      {/* Submit button */}
       <button
         type="submit"
         disabled={isLoading}
-        className="h-10 w-full rounded-md bg-amber-600 text-sm font-medium text-white hover:bg-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+        className="h-10 w-full rounded-md bg-amber-600 text-sm font-bold text-white hover:bg-amber-500 disabled:opacity-50 mt-2"
       >
-        {isLoading ? "Creating account..." : "Create Account"}
+        {isLoading ? "Creating account..." : "Register"}
       </button>
 
-      {/* Login link */}
-      <p className="text-center text-sm text-zinc-500 dark:text-zinc-400">
+      <p className="text-center text-sm text-zinc-500">
         Already have an account?{" "}
-        <Link
-          to="/login"
-          className="font-medium text-amber-600 hover:text-amber-500 dark:text-amber-400"
-        >
-          Sign in
+        <Link to="/login" className="text-amber-500 hover:underline">
+          Sign In
         </Link>
       </p>
     </form>
