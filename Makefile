@@ -3,7 +3,7 @@
 # Individual targets listed below.
 
 .PHONY: install infra-up infra-down migrate migrate-project \
-        lint lint-fix test test-auth test-project clean help
+        lint lint-fix test test-auth test-project gen-keys setup-env clean help
 
 # ──────────────────────────────────────────────────────────
 # FULL SETUP — run once after cloning
@@ -53,6 +53,33 @@ install:
 	@echo "  Run 'make lint-fix' before pushing to auto-fix import issues"
 	@echo "  Run 'make test' to run all tests"
 	@echo ""
+
+# ──────────────────────────────────────────────────────────
+# RSA KEY GENERATION — run once per environment
+# ──────────────────────────────────────────────────────────
+gen-keys:
+	@echo "Generating RSA-2048 key pair for JWT signing..."
+	@openssl genrsa -out auth-service/private.pem 2048 2>/dev/null
+	@openssl rsa -in auth-service/private.pem -pubout -out auth-service/public.pem 2>/dev/null
+	@echo "  Keys written to auth-service/private.pem and auth-service/public.pem"
+	@echo "  IMPORTANT: Never commit these files — add them to .gitignore"
+
+setup-env:
+	@if [ -f auth-service/.env ]; then \
+		echo "  auth-service/.env already exists — skipping to avoid overwriting secrets."; \
+		echo "  Delete it manually and re-run if you want a fresh setup."; \
+	else \
+		echo "Generating RSA-2048 key pair..."; \
+		openssl genrsa -out /tmp/auth_private.pem 2048 2>/dev/null; \
+		openssl rsa -in /tmp/auth_private.pem -pubout -out /tmp/auth_public.pem 2>/dev/null; \
+		PRIV=$$(awk 'NF{printf "%s\\n", $$0}' /tmp/auth_private.pem | sed 's/\\n$$//'); \
+		PUB=$$(awk 'NF{printf "%s\\n", $$0}' /tmp/auth_public.pem | sed 's/\\n$$//'); \
+		cp auth-service/.env.example auth-service/.env; \
+		sed -i "s|JWT_PRIVATE_KEY=.*|JWT_PRIVATE_KEY=\"$$PRIV\"|" auth-service/.env; \
+		sed -i "s|JWT_PUBLIC_KEY=.*|JWT_PUBLIC_KEY=\"$$PUB\"|" auth-service/.env; \
+		rm -f /tmp/auth_private.pem /tmp/auth_public.pem; \
+		echo "  auth-service/.env created with real RSA keys."; \
+	fi
 
 # ──────────────────────────────────────────────────────────
 # INFRASTRUCTURE
@@ -127,6 +154,8 @@ help:
 	@echo "  make migrate-auth   — Run auth-service migrations only"
 	@echo "  make lint           — Check for ruff lint errors"
 	@echo "  make lint-fix       — Auto-fix ruff errors (run before pushing!)"
+	@echo "  make gen-keys       — Generate RSA-2048 key pair to auth-service/*.pem"
+	@echo "  make setup-env      — Create auth-service/.env with real RSA keys (safe, skips if exists)"
 	@echo "  make test           — Run all tests"
 	@echo "  make test-auth      — Run auth-service tests only"
 	@echo "  make clean          — Remove __pycache__ and .pytest_cache"
