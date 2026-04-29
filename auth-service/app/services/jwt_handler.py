@@ -11,6 +11,40 @@ from app.config import settings
 ALGORITHM = "RS256"
 
 
+def validate_rsa_keys() -> None:
+    """Validate that both RSA keys are well-formed PEM at service startup.
+
+    Raises:
+        ValueError: If either key is a placeholder, empty, or not a valid PEM.
+    """
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric.rsa import (
+        RSAPrivateKey,
+        RSAPublicKey,
+    )
+
+    private_pem = settings.JWT_PRIVATE_KEY.replace("\\n", "\n").encode()
+    public_pem = settings.JWT_PUBLIC_KEY.replace("\\n", "\n").encode()
+
+    try:
+        private_key = serialization.load_pem_private_key(private_pem, password=None)
+        if not isinstance(private_key, RSAPrivateKey):
+            raise ValueError("JWT_PRIVATE_KEY is not an RSA private key.")
+    except Exception as exc:
+        raise ValueError(
+            f"Invalid JWT_PRIVATE_KEY — service cannot start: {exc}"
+        ) from exc
+
+    try:
+        public_key = serialization.load_pem_public_key(public_pem)
+        if not isinstance(public_key, RSAPublicKey):
+            raise ValueError("JWT_PUBLIC_KEY is not an RSA public key.")
+    except Exception as exc:
+        raise ValueError(
+            f"Invalid JWT_PUBLIC_KEY — service cannot start: {exc}"
+        ) from exc
+
+
 def issue_access_token(user_id: str, email: str, role: str) -> str:
     """Sign and return an RS256 access token with the standard claim set.
 
