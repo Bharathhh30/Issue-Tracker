@@ -4,7 +4,8 @@ from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.project import Project, ProjectMember
-from app.repositories import member_repo, project_repo
+from app.repositories.member_repo import MemberRepository
+from app.repositories.project_repo import ProjectRepository
 
 
 async def create_project(
@@ -14,22 +15,24 @@ async def create_project(
     key_prefix: str,
     owner_id: uuid.UUID,
 ) -> Project:
-    existing = await project_repo.get_project_by_key_prefix(session, key_prefix)
+    project_repo = ProjectRepository(session)
+    member_repo = MemberRepository(session)
+
+    existing = await project_repo.get_by_key_prefix(key_prefix)
     if existing:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=f"Key prefix '{key_prefix}' is already in use.",
         )
 
-    project = await project_repo.create_project(
-        session,
+    project = await project_repo.create(
         name=name,
         description=description,
         key_prefix=key_prefix,
         owner_id=owner_id,
     )
 
-    role = await member_repo.get_role_by_code(session, "PROJECT_MANAGER")
+    role = await member_repo.get_role_by_code("PROJECT_MANAGER")
     if not role:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -37,7 +40,6 @@ async def create_project(
         )
 
     await member_repo.create_member(
-        session,
         project_id=project.id,
         user_id=owner_id,
         role_id=role.id,
@@ -52,7 +54,8 @@ async def list_user_projects(
     session: AsyncSession,
     user_id: uuid.UUID,
 ) -> list[Project]:
-    return await project_repo.get_projects_by_user(session, user_id)
+    project_repo = ProjectRepository(session)
+    return await project_repo.get_by_user(user_id)
 
 
 async def add_member(
@@ -61,21 +64,24 @@ async def add_member(
     user_id: uuid.UUID,
     role_code: str,
 ) -> ProjectMember:
-    project = await project_repo.get_project_by_id(session, project_id)
+    project_repo = ProjectRepository(session)
+    member_repo = MemberRepository(session)
+
+    project = await project_repo.get_by_id(project_id)
     if not project:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Project not found.",
         )
 
-    existing = await member_repo.get_member(session, project_id, user_id)
+    existing = await member_repo.get_member(project_id, user_id)
     if existing:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="User is already a member of this project.",
         )
 
-    role = await member_repo.get_role_by_code(session, role_code, project_id=project_id)
+    role = await member_repo.get_role_by_code(role_code, project_id=project_id)
     if not role:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -84,7 +90,6 @@ async def add_member(
         )
 
     member = await member_repo.create_member(
-        session,
         project_id=project_id,
         user_id=user_id,
         role_id=role.id,
