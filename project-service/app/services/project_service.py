@@ -77,11 +77,10 @@ async def add_member(
 
     role = await member_repo.get_role_by_code(session, role_code, project_id=project_id)
     if not role:
-        role = await member_repo.get_role_by_code(session, role_code)
-    if not role:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Role '{role_code}' does not exist.",
+            detail=f"Role '{role_code}' does not exist for this project. "
+            "Create the role for this project first.",
         )
 
     member = await member_repo.create_member(
