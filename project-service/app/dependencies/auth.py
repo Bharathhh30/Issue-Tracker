@@ -13,7 +13,6 @@ _bearer_scheme = HTTPBearer()
 @dataclass(frozen=True, slots=True)
 class CurrentUser:
     id: uuid.UUID
-    role: str
 
 
 async def get_current_user(
@@ -34,10 +33,9 @@ async def get_current_user(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    user_id = payload.get("user_id")
-    role = payload.get("role")
+    sub = payload.get("sub")
 
-    if not user_id or not role:
+    if not sub:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Token payload incomplete.",
@@ -45,7 +43,7 @@ async def get_current_user(
         )
 
     try:
-        parsed_id = uuid.UUID(user_id)
+        parsed_id = uuid.UUID(sub)
     except ValueError:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -53,4 +51,4 @@ async def get_current_user(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    return CurrentUser(id=parsed_id, role=role)
+    return CurrentUser(id=parsed_id)

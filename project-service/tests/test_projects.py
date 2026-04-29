@@ -343,8 +343,7 @@ class TestAuthDependency:
         from tests.conftest import TEST_PRIVATE_PEM
 
         payload = {
-            "user_id": str(TEST_USER_ID),
-            "role": "USER",
+            "sub": str(TEST_USER_ID),
             "iat": datetime(2020, 1, 1, tzinfo=timezone.utc),
             "exp": datetime(2020, 1, 2, tzinfo=timezone.utc),
         }
@@ -370,8 +369,7 @@ class TestAuthDependency:
         ).decode()
 
         payload = {
-            "user_id": str(TEST_USER_ID),
-            "role": "USER",
+            "sub": str(TEST_USER_ID),
             "exp": datetime(2099, 1, 1, tzinfo=timezone.utc),
         }
         bad_token = jose_jwt.encode(payload, other_pem, algorithm="RS256")
@@ -382,32 +380,13 @@ class TestAuthDependency:
         )
         assert resp.status_code == 401
 
-    async def test_missing_user_id_in_token(self, unauthed_client):
-        """A JWT missing the user_id claim must be rejected."""
+    async def test_missing_sub_in_token(self, unauthed_client):
+        """A JWT missing the sub claim must be rejected."""
         from jose import jwt as jose_jwt
 
         from tests.conftest import TEST_PRIVATE_PEM
 
         payload = {
-            "role": "USER",
-            "exp": datetime(2099, 1, 1, tzinfo=timezone.utc),
-        }
-        token = jose_jwt.encode(payload, TEST_PRIVATE_PEM, algorithm="RS256")
-
-        resp = await unauthed_client.get(
-            "/api/v1/projects",
-            headers={"Authorization": f"Bearer {token}"},
-        )
-        assert resp.status_code == 401
-
-    async def test_missing_role_in_token(self, unauthed_client):
-        """A JWT missing the role claim must be rejected."""
-        from jose import jwt as jose_jwt
-
-        from tests.conftest import TEST_PRIVATE_PEM
-
-        payload = {
-            "user_id": str(TEST_USER_ID),
             "exp": datetime(2099, 1, 1, tzinfo=timezone.utc),
         }
         token = jose_jwt.encode(payload, TEST_PRIVATE_PEM, algorithm="RS256")
@@ -419,14 +398,13 @@ class TestAuthDependency:
         assert resp.status_code == 401
 
     async def test_invalid_uuid_in_token(self, unauthed_client):
-        """A JWT with a non-UUID user_id must be rejected."""
+        """A JWT with a non-UUID sub must be rejected."""
         from jose import jwt as jose_jwt
 
         from tests.conftest import TEST_PRIVATE_PEM
 
         payload = {
-            "user_id": "not-a-valid-uuid",
-            "role": "USER",
+            "sub": "not-a-valid-uuid",
             "exp": datetime(2099, 1, 1, tzinfo=timezone.utc),
         }
         token = jose_jwt.encode(payload, TEST_PRIVATE_PEM, algorithm="RS256")
