@@ -1,7 +1,13 @@
 import { Navigate, Outlet } from "react-router-dom";
-import { authService } from "../services/auth.service";
 
-export const AuthGuard = () => {
-  const isAuthenticated = !!authService.getToken();
-  return isAuthenticated ? <Outlet /> : <Navigate to="/login" replace />;
+const AuthGuard = () => {
+  const token = localStorage.getItem("access_token");
+
+  if (!token) {
+    return <Navigate to="/login" replace />;
+  }
+
+  return <Outlet />;
 };
+
+export default AuthGuard;

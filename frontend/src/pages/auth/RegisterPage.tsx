@@ -1,11 +1,15 @@
-import type React from "react";
-import { AuthLayout } from "../../components/auth/AuthLayout";
-import { RegisterForm } from "../../components/auth/RegisterForm";
+import AuthLayout from "@/components/auth/AuthLayout";
+import RegisterForm from "@/components/auth/RegisterForm";
 
-export const RegisterPage: React.FC = () => {
+const RegisterPage = () => {
   return (
-    <AuthLayout title="Register">
+    <AuthLayout
+      title="Create an account"
+      subtitle="Get started with your project management journey"
+    >
       <RegisterForm />
     </AuthLayout>
   );
 };
+
+export default RegisterPage;

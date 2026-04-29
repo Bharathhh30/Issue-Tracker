@@ -1,23 +1,28 @@
+import { authService } from "@/services/auth.service";
+import type { ForgotPasswordPayload } from "@/types/auth";
 import { useState } from "react";
-import { authService } from "../services/auth.service";
 
 export const useForgotPassword = () => {
-  const [loading, setLoading] = useState(false);
-  const [success, setSuccess] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [isSuccess, setIsSuccess] = useState(false);
 
-  const forgotPassword = async (email: string) => {
-    setLoading(true);
+  const forgotPassword = async (payload: ForgotPasswordPayload): Promise<void> => {
+    setIsLoading(true);
     setError(null);
-    setSuccess(false);
+    setIsSuccess(false);
+
     try {
-      await authService.forgotPassword(email);
-      setSuccess(true);
+      await authService.forgotPassword(payload);
+      setIsSuccess(true);
     } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : "Failed to send reset link";
-      setError(errorMessage);
+      const message =
+        err instanceof Error ? err.message : "Something went wrong. Please try again.";
+      setError(message);
+    } finally {
+      setIsLoading(false);
     }
   };
 
-  return { forgotPassword, loading, success, error };
+  return { forgotPassword, isLoading, error, isSuccess };
 };

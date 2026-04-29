@@ -1,23 +1,28 @@
+import { authService } from "@/services/auth.service";
+import type { ResetPasswordPayload } from "@/types/auth";
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { authService } from "../services/auth.service";
 
 export const useResetPassword = () => {
-  const [loading, setLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const navigate = useNavigate();
+  const [isSuccess, setIsSuccess] = useState(false);
 
-  const resetPassword = async (token: string, password: string) => {
-    setLoading(true);
+  const resetPassword = async (payload: ResetPasswordPayload): Promise<void> => {
+    setIsLoading(true);
     setError(null);
+    setIsSuccess(false);
+
     try {
-      await authService.resetPassword(token, password);
-      navigate("/login");
+      await authService.resetPassword(payload);
+      setIsSuccess(true);
     } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : "Password reset failed";
-      setError(errorMessage);
+      const message =
+        err instanceof Error ? err.message : "Failed to reset password. Please try again.";
+      setError(message);
+    } finally {
+      setIsLoading(false);
     }
   };
 
-  return { resetPassword, loading, error };
+  return { resetPassword, isLoading, error, isSuccess };
 };

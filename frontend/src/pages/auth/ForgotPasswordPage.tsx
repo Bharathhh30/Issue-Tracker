@@ -1,11 +1,15 @@
-import type React from "react";
-import { AuthLayout } from "../../components/auth/AuthLayout";
-import { ForgotPasswordForm } from "../../components/auth/ForgotPasswordForm";
+import AuthLayout from "@/components/auth/AuthLayout";
+import ForgotPasswordForm from "@/components/auth/ForgotPasswordForm";
 
-export const ForgotPasswordPage: React.FC = () => {
+const ForgotPasswordPage = () => {
   return (
-    <AuthLayout title="Reset Password">
+    <AuthLayout
+      title="Forgot password?"
+      subtitle="Enter your email and we'll send you a reset link"
+    >
       <ForgotPasswordForm />
     </AuthLayout>
   );
 };
+
+export default ForgotPasswordPage;

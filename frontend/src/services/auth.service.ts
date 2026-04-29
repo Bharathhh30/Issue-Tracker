@@ -1,50 +1,95 @@
-import type { AuthResponse } from "../types/auth";
+// ──────────────────────────────────────────────
+// Auth Service — API functions for authentication
+// Stubs for now — replace with real API calls when backend is ready
+// ──────────────────────────────────────────────
 
-// We will use localStorage to simulate JWT storage for now
-const TOKEN_KEY = "auth_token";
+import type {
+  AuthResponse,
+  ForgotPasswordPayload,
+  LoginPayload,
+  RegisterPayload,
+  ResetPasswordPayload,
+  User,
+} from "@/types/auth";
 
 export const authService = {
-  async login(email: string, password: string): Promise<AuthResponse> {
-    // Simulate API delay
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-
-    if (email === "test@example.com" && password === "password123") {
-      const mockResponse: AuthResponse = {
-        user: { id: "1", email, username: "testuser" },
-        token: "mock-jwt-token",
-      };
-      localStorage.setItem(TOKEN_KEY, mockResponse.token);
-      return mockResponse;
-    }
-    throw new Error("Invalid credentials");
-  },
-
-  async register(email: string, username: string, _password: string): Promise<AuthResponse> {
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-
-    const mockResponse: AuthResponse = {
-      user: { id: "2", email, username },
-      token: "mock-jwt-token-new",
+  /**
+   * POST /auth/login
+   * Returns a JWT token + user object on success.
+   */
+  login: async (payload: LoginPayload): Promise<AuthResponse> => {
+    // TODO: Replace with real API call — e.g. apiClient.post("/auth/login", payload)
+    console.log("authService.login called with:", payload.email);
+    return {
+      access_token: "mock-jwt-token-xyz",
+      token_type: "bearer",
+      user: {
+        id: "1",
+        email: payload.email,
+        name: "Test User",
+        created_at: new Date().toISOString(),
+      },
     };
-    localStorage.setItem(TOKEN_KEY, mockResponse.token);
-    return mockResponse;
   },
 
-  async forgotPassword(email: string): Promise<void> {
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-    console.log(`Reset link sent to ${email}`);
+  /**
+   * POST /auth/register
+   * Creates a new user account. Returns JWT token + user on success.
+   */
+  register: async (payload: RegisterPayload): Promise<AuthResponse> => {
+    // TODO: Replace with real API call
+    console.log("authService.register called with:", payload.email);
+    return {
+      access_token: "mock-jwt-token-xyz",
+      token_type: "bearer",
+      user: {
+        id: "2",
+        email: payload.email,
+        name: payload.name,
+        created_at: new Date().toISOString(),
+      },
+    };
   },
 
-  async resetPassword(token: string, _password: string): Promise<void> {
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-    console.log(`Password reset with token ${token}`);
+  /**
+   * POST /auth/forgot-password
+   * Sends a password reset email. Returns a confirmation message.
+   */
+  forgotPassword: async (payload: ForgotPasswordPayload): Promise<{ message: string }> => {
+    // TODO: Replace with real API call
+    console.log("authService.forgotPassword called with:", payload.email);
+    return {
+      message: "If an account exists with this email, a reset link has been sent.",
+    };
   },
 
-  logout(): void {
-    localStorage.removeItem(TOKEN_KEY);
+  /**
+   * POST /auth/reset-password
+   * Resets the password using the token from the email link.
+   */
+  resetPassword: async (payload: ResetPasswordPayload): Promise<{ message: string }> => {
+    // TODO: Replace with real API call
+    console.log("authService.resetPassword called with token:", payload.token);
+    return {
+      message: "Your password has been reset successfully.",
+    };
   },
 
-  getToken(): string | null {
-    return localStorage.getItem(TOKEN_KEY);
+  /**
+   * GET /auth/me
+   * Returns the currently authenticated user.
+   */
+  getMe: async (): Promise<User> => {
+    // TODO: Replace with real API call
+    const token = localStorage.getItem("access_token");
+    if (!token) {
+      throw new Error("No token found");
+    }
+    return {
+      id: "1",
+      email: "test@example.com",
+      name: "Test User",
+      created_at: new Date().toISOString(),
+    };
   },
 };

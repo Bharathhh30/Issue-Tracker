@@ -1,11 +1,12 @@
-import type React from "react";
-import { AuthLayout } from "../../components/auth/AuthLayout";
-import { LoginForm } from "../../components/auth/LoginForm";
+import AuthLayout from "@/components/auth/AuthLayout";
+import LoginForm from "@/components/auth/LoginForm";
 
-export const LoginPage: React.FC = () => {
+const LoginPage = () => {
   return (
-    <AuthLayout title="Login">
+    <AuthLayout title="Sign in" subtitle="Enter your credentials to access your account">
       <LoginForm />
     </AuthLayout>
   );
 };
+
+export default LoginPage;
