@@ -47,9 +47,11 @@ async def test_logout_invalid_token(client):
 async def test_refresh_success(client):
     reg = await _register(client)
     refresh_token = reg.cookies.get("refresh_token")
-    response = await client.post(REFRESH_URL, cookies={"refresh_token": refresh_token})
+    client.cookies.set("refresh_token", refresh_token)
+    response = await client.post(REFRESH_URL)
     assert response.status_code == 200
     assert "access_token" in response.json()
+    client.cookies.clear()
 
 
 @pytest.mark.asyncio
@@ -63,13 +65,16 @@ async def test_refresh_token_rotation(client):
     reg = await _register(client)
     refresh_token = reg.cookies.get("refresh_token")
 
-    first = await client.post(REFRESH_URL, cookies={"refresh_token": refresh_token})
+    client.cookies.set("refresh_token", refresh_token)
+    first = await client.post(REFRESH_URL)
     assert first.status_code == 200
 
     rotated_token = first.cookies.get("refresh_token") or refresh_token
-    second = await client.post(REFRESH_URL, cookies={"refresh_token": rotated_token})
+    client.cookies.set("refresh_token", rotated_token)
+    second = await client.post(REFRESH_URL)
     assert second.status_code == 200
 
+    client.cookies.clear()
     assert first.json()["access_token"] != second.json()["access_token"]
 
 
