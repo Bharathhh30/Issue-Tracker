@@ -8,6 +8,20 @@ from app.repositories.member_repo import MemberRepository
 from app.repositories.project_repo import ProjectRepository
 
 
+async def _require_project_manager(
+    member_repo: MemberRepository,
+    project_id: uuid.UUID,
+    user_id: uuid.UUID,
+) -> None:
+    """Raise 403 if user is not a PROJECT_MANAGER of the given project."""
+    member = await member_repo.get_member(project_id, user_id)
+    if not member or member.role.code != "PROJECT_MANAGER":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only project managers can perform this action.",
+        )
+
+
 async def create_project(
     session: AsyncSession,
     name: str,
@@ -58,11 +72,40 @@ async def list_user_projects(
     return await project_repo.get_by_user(user_id)
 
 
+async def update_project(
+    session: AsyncSession,
+    project_id: uuid.UUID,
+    user_id: uuid.UUID,
+    name: str | None = None,
+    description: str | None = ...,  # type: ignore[assignment]
+) -> Project:
+    from app.repositories.project_repo import _UNSET
+
+    project_repo = ProjectRepository(session)
+    member_repo = MemberRepository(session)
+
+    project = await project_repo.get_by_id(project_id)
+    if not project:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Project not found.",
+        )
+
+    await _require_project_manager(member_repo, project_id, user_id)
+
+    desc_value = _UNSET if description is ... else description
+    project = await project_repo.update(project, name=name, description=desc_value)
+    await session.commit()
+    await session.refresh(project)
+    return project
+
+
 async def add_member(
     session: AsyncSession,
     project_id: uuid.UUID,
     user_id: uuid.UUID,
     role_code: str,
+    current_user_id: uuid.UUID,
 ) -> ProjectMember:
     project_repo = ProjectRepository(session)
     member_repo = MemberRepository(session)
@@ -73,6 +116,8 @@ async def add_member(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Project not found.",
         )
+
+    await _require_project_manager(member_repo, project_id, current_user_id)
 
     existing = await member_repo.get_member(project_id, user_id)
     if existing:
