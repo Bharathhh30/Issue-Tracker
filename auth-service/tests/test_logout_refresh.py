@@ -85,3 +85,24 @@ async def test_jwks_endpoint(client):
     assert key["use"] == "sig"
     assert "n" in key
     assert "e" in key
+
+
+@pytest.mark.asyncio
+async def test_blacklisted_token_rejected(client):
+    """After logout, the access token must be rejected with 401 (blacklist enforced)."""
+    reg = await _register(client)
+    token = reg.json()["access_token"]
+
+    logout = await client.post(
+        LOGOUT_URL,
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert logout.status_code == 204
+
+    # The same token must now be rejected — blacklist check enforced in get_current_user_id
+    response = await client.get(
+        "/api/v1/users/me",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Token has been revoked."
