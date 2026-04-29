@@ -38,6 +38,12 @@ include = ["app*"]
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]
+filterwarnings = [
+    # python-jose 3.3.0 uses datetime.utcnow() internally — third-party, cannot change
+    "ignore:datetime.datetime.utcnow:DeprecationWarning",
+    # httpx per-request cookies= deprecation — fixed in tests via client.cookies.set()
+    "ignore:Setting per-request cookies:DeprecationWarning",
+]
 
 [tool.ruff]
 target-version = "py312"

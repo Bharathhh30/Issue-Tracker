@@ -1,3 +1,5 @@
+import warnings
+
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 from redis.asyncio import from_url
@@ -10,6 +12,11 @@ from app.db.base import Base
 from app.db.session import get_db
 from app.main import app
 from app.redis.client import close_redis_pool, get_redis
+
+# python-jose 3.3.0 uses datetime.utcnow() internally — suppress until library is updated
+warnings.filterwarnings(
+    "ignore", message="datetime.datetime.utcnow", category=DeprecationWarning
+)
 
 TEST_DATABASE_URL = "postgresql+asyncpg://postgres:postgres@127.0.0.1:5432/auth_test"
 TEST_REDIS_URL = "redis://127.0.0.1:6379/9"
