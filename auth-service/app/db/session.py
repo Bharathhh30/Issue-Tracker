@@ -13,6 +13,7 @@ _engine = create_async_engine(
     pool_size=5,
     max_overflow=10,
     pool_pre_ping=True,  # drops stale connections before use
+    pool_recycle=1800,  # recycle connections older than 30 min — prevents stale connection errors
 )
 
 _AsyncSessionLocal = async_sessionmaker(
@@ -32,4 +33,8 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
         An active AsyncSession bound to auth_db.
     """
     async with _AsyncSessionLocal() as session:
-        yield session
+        try:
+            yield session
+        except Exception:
+            await session.rollback()
+            raise
