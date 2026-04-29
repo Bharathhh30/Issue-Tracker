@@ -12,16 +12,19 @@ from app.redis.client import close_redis_pool, get_redis_pool
 from app.routers.v1.auth import auth_router, jwks_router
 from app.routers.v1.internal import router as internal_router
 from app.routers.v1.users import router as users_router
+from app.services.jwt_handler import validate_rsa_keys
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     """Manage application startup and shutdown.
 
-    On startup: optionally runs Alembic migrations (development only),
-    then warms up the Redis connection pool.
+    On startup: validates RSA keys, optionally runs Alembic migrations
+    (development only), then warms up the Redis connection pool.
     On shutdown: closes the Redis pool cleanly.
     """
+    validate_rsa_keys()
+
     if settings.ENVIRONMENT == "development":
         await run_migrations()
 
