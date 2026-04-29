@@ -10,6 +10,11 @@ class ProjectCreate(BaseModel):
     key_prefix: str = Field(..., pattern=r"^[A-Z]{2,10}$")
 
 
+class ProjectUpdate(BaseModel):
+    name: str | None = Field(None, min_length=1, max_length=255)
+    description: str | None = Field(None, max_length=5000)
+
+
 class ProjectRoleResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

@@ -11,6 +11,7 @@ from app.schemas.project import (
     ProjectListResponse,
     ProjectMemberResponse,
     ProjectResponse,
+    ProjectUpdate,
 )
 from app.services import project_service
 
@@ -51,6 +52,28 @@ async def list_projects(
     return [ProjectListResponse.model_validate(p) for p in projects]
 
 
+@router.patch(
+    "/{project_id}",
+    response_model=ProjectResponse,
+)
+async def update_project(
+    project_id: uuid.UUID,
+    body: ProjectUpdate,
+    user: CurrentUser = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+) -> ProjectResponse:
+    """Update a project's name and/or description. Requires PROJECT_MANAGER role."""
+    update_data = body.model_dump(exclude_unset=True)
+    project = await project_service.update_project(
+        session,
+        project_id=project_id,
+        user_id=user.id,
+        name=update_data.get("name"),
+        description=update_data.get("description", ...),
+    )
+    return ProjectResponse.model_validate(project)
+
+
 @router.post(
     "/{project_id}/members",
     response_model=ProjectMemberResponse,
@@ -68,5 +91,6 @@ async def add_member(
         project_id=project_id,
         user_id=body.user_id,
         role_code=body.role_code,
+        current_user_id=user.id,
     )
     return ProjectMemberResponse.model_validate(member)

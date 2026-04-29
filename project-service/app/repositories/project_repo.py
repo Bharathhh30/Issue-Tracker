@@ -60,7 +60,7 @@ class ProjectRepository:
     async def get_by_user(self, user_id: uuid.UUID) -> list[Project]:
         result = await self.session.execute(
             select(Project)
-            .where(Project.owner_id == user_id, ~Project.is_deleted)
+            .where(Project.owner_id == user_id, ~Project.is_archived)
             .order_by(Project.created_at.desc()),
         )
         return list(result.scalars().all())
