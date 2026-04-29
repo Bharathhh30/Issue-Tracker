@@ -24,6 +24,7 @@
     "husky": "^9.1.7"
   },
   "dependencies": {
-    "react-hot-toast": "^2.6.0"
+    "pre-commit": "^2.0.0",
+    "ruff": "^1.5.4"
   }
 }

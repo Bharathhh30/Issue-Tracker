@@ -1,19 +1,133 @@
-# Makefile
-# Run 'make install' once after cloning the repo
+# Makefile — Issue Tracker Platform
+# Full developer setup: make install
+# Individual targets listed below.
 
-.PHONY: install check
+.PHONY: install infra-up infra-down migrate migrate-project \
+        lint lint-fix test test-auth test-project clean help
 
+# ──────────────────────────────────────────────────────────
+# FULL SETUP — run once after cloning
+# ──────────────────────────────────────────────────────────
 install:
-	@echo -- Step 1/3: Installing Python tools...
-	pip install pre-commit ruff
-	@echo -- Step 2/3: Installing Node dependencies...
+	@echo ""
+	@echo "=== Step 1/7: Installing Node dependencies (commitlint + husky + biome) ==="
 	npm install
-	@echo -- Step 3/3: Verifying hooks are active...
-	@if exist .husky\pre-commit (echo Hooks are live.) else (echo Hooks not found. Run: npx husky)
-	@echo Setup complete.
-	@echo   Every commit now runs: ruff + biome + commitlint
-	@echo   Do NOT run 'pre-commit install' -- Husky manages hooks
 
-check:
-	@echo -- Running all checks manually...
-	pre-commit run --all-files
+	@echo ""
+	@echo "=== Step 2/7: Installing Python tools (ruff) ==="
+	pip install ruff
+
+	@echo ""
+	@echo "=== Step 3/7: Installing auth-service Python dependencies ==="
+	cd auth-service && pip install -e ".[dev]"
+
+	@echo ""
+	@echo "=== Step 4/7: Installing project-service Python dependencies ==="
+	@if [ -f project-service/pyproject.toml ]; then \
+		cd project-service && pip install -e ".[dev]"; \
+	else \
+		echo "  project-service not scaffolded yet — skipping"; \
+	fi
+
+	@echo ""
+	@echo "=== Step 5/7: Starting infrastructure (Postgres + Redis) ==="
+	docker compose -f docker-compose.infra.yml up -d
+	@echo "  Waiting 5s for Postgres to be ready..."
+	sleep 5
+
+	@echo ""
+	@echo "=== Step 6/7: Running auth-service Alembic migrations ==="
+	cd auth-service && alembic upgrade head
+
+	@echo ""
+	@echo "=== Step 7/7: Running project-service Alembic migrations ==="
+	@if [ -f project-service/alembic.ini ]; then \
+		cd project-service && alembic upgrade head; \
+	else \
+		echo "  project-service migrations not ready yet — skipping"; \
+	fi
+
+	@echo ""
+	@echo "=== Setup complete! ==="
+	@echo "  Every commit runs: ruff check + biome format + commitlint"
+	@echo "  Run 'make lint-fix' before pushing to auto-fix import issues"
+	@echo "  Run 'make test' to run all tests"
+	@echo ""
+
+# ──────────────────────────────────────────────────────────
+# INFRASTRUCTURE
+# ──────────────────────────────────────────────────────────
+infra-up:
+	docker compose -f docker-compose.infra.yml up -d
+
+infra-down:
+	docker compose -f docker-compose.infra.yml down
+
+# ──────────────────────────────────────────────────────────
+# MIGRATIONS
+# ──────────────────────────────────────────────────────────
+migrate:
+	cd auth-service && alembic upgrade head
+	@if [ -f project-service/alembic.ini ]; then cd project-service && alembic upgrade head; fi
+
+migrate-auth:
+	cd auth-service && alembic upgrade head
+
+migrate-project:
+	@if [ -f project-service/alembic.ini ]; then \
+		cd project-service && alembic upgrade head; \
+	else \
+		echo "project-service migrations not ready yet"; \
+	fi
+
+# ──────────────────────────────────────────────────────────
+# LINTING  — always run lint-fix before pushing
+# ──────────────────────────────────────────────────────────
+lint:
+	ruff check auth-service/ project-service/
+
+lint-fix:
+	@echo "Auto-fixing all ruff issues (import sort, formatting)..."
+	ruff check --fix auth-service/ project-service/
+	@echo "Done. Run 'make lint' to verify no remaining issues."
+
+# ──────────────────────────────────────────────────────────
+# TESTS
+# ──────────────────────────────────────────────────────────
+test-auth:
+	cd auth-service && pytest -v
+
+test-project:
+	@if [ -d project-service/tests ]; then \
+		cd project-service && pytest -v; \
+	else \
+		echo "project-service tests not ready yet"; \
+	fi
+
+test: test-auth test-project
+
+# ──────────────────────────────────────────────────────────
+# CLEANUP
+# ──────────────────────────────────────────────────────────
+clean:
+	find . -type d -name "__pycache__" -exec rm -rf {} + 2>/dev/null || true
+	find . -type d -name ".pytest_cache" -exec rm -rf {} + 2>/dev/null || true
+	find . -name "*.pyc" -delete 2>/dev/null || true
+
+# ──────────────────────────────────────────────────────────
+# HELP
+# ──────────────────────────────────────────────────────────
+help:
+	@echo ""
+	@echo "Available targets:"
+	@echo "  make install        — Full project setup (deps + docker + migrations)"
+	@echo "  make infra-up       — Start Postgres + Redis containers"
+	@echo "  make infra-down     — Stop containers"
+	@echo "  make migrate        — Run all pending Alembic migrations"
+	@echo "  make migrate-auth   — Run auth-service migrations only"
+	@echo "  make lint           — Check for ruff lint errors"
+	@echo "  make lint-fix       — Auto-fix ruff errors (run before pushing!)"
+	@echo "  make test           — Run all tests"
+	@echo "  make test-auth      — Run auth-service tests only"
+	@echo "  make clean          — Remove __pycache__ and .pytest_cache"
+	@echo ""

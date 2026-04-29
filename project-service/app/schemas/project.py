@@ -1,0 +1,59 @@
+import uuid
+from datetime import datetime
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class ProjectCreate(BaseModel):
+    name: str = Field(..., min_length=1, max_length=255)
+    description: str | None = Field(None, max_length=5000)
+    key_prefix: str = Field(..., pattern=r"^[A-Z]{2,10}$")
+
+
+class ProjectRoleResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    code: str
+    label: str
+    project_id: uuid.UUID | None
+
+
+class ProjectMemberResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    user_id: uuid.UUID
+    role: ProjectRoleResponse
+    joined_at: datetime
+
+
+class ProjectResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    name: str
+    description: str | None
+    key_prefix: str
+    issue_seq: int
+    owner_id: uuid.UUID
+    is_archived: bool
+    created_at: datetime
+    updated_at: datetime
+
+
+class ProjectListResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    name: str
+    description: str | None
+    key_prefix: str
+    owner_id: uuid.UUID
+    is_archived: bool
+    created_at: datetime
+
+
+class AddMemberRequest(BaseModel):
+    user_id: uuid.UUID
+    role_code: str = Field(..., min_length=1, max_length=50)

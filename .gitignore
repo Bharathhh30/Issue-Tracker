@@ -1,10 +1,33 @@
+# VS Code agents config
+.vscode/agents/
+
+# GitHub copilot instructions
+.github/
+
+auth-service-old/
+
 __pycache__/
 *.py[cod]
 .venv/
 venv/
 .env
-.env.local
 node_modules/
+
+# Test artifacts
+.coverage
+.pytest_cache/
+htmlcov/
+
+# Tool caches
+.ruff_cache/
+.mypy_cache/
+
+# Build artifacts
+*.egg-info/
 dist/
-.pip-cache/
-*.log
+build/
+
+# Keys — should never be committed
+*.pem
+*.key
+
