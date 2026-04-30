@@ -1,15 +1,23 @@
-"""MFA TOTP router — /api/v1/auth/mfa/*."""
+"""MFA TOTP router — /api/v1/auth/mfa/*.
+
+Routers own NO business logic. Each handler:
+  1. Extracts identity from JWT payload (if authenticated route)
+  2. Calls exactly one service function
+  3. Returns the response schema
+
+All orchestration, validation, Redis access, and token issuance
+lives in app.services.mfa_service.
+"""
 
 import uuid
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import get_db
 from app.dependencies import get_current_token_payload
 from app.redis.client import get_redis
-from app.repositories.user_repo import UserRepository
 from app.schemas.mfa import (
     MFAChallengeRequest,
     MFADisableRequest,
@@ -17,15 +25,8 @@ from app.schemas.mfa import (
     MFAVerifySetupRequest,
 )
 from app.services import mfa_service
-from app.services.jwt_handler import issue_access_token
 
 mfa_router = APIRouter(prefix="/auth/mfa", tags=["mfa"])
-
-# In-memory dict keyed by user_id string — holds plain TOTP secrets between
-# POST /auth/mfa/setup and POST /auth/mfa/verify-setup.
-# Fine for single-process development. In a multi-process/multi-instance
-# deployment this must move to Redis with a short TTL (≤5 min).
-_pending_setup_secrets: dict[str, str] = {}
 
 
 @mfa_router.post(
@@ -35,6 +36,7 @@ _pending_setup_secrets: dict[str, str] = {}
 )
 async def setup_mfa(
     payload: dict = Depends(get_current_token_payload),
+    redis: Any = Depends(get_redis),
 ) -> MFASetupResponse:
     """Generate a TOTP secret and QR code URI for MFA setup.
 
@@ -44,11 +46,11 @@ async def setup_mfa(
 
     Requires: valid Bearer token (authenticated user only).
     """
-    user_id = payload["sub"]
-    email = payload["email"]
-    plain_secret, uri = await mfa_service.setup_mfa(uuid.UUID(user_id), email)
-    # hold plain secret in memory until verify-setup confirms it
-    _pending_setup_secrets[user_id] = plain_secret
+    plain_secret, uri = await mfa_service.setup_mfa(
+        user_id=uuid.UUID(payload["sub"]),
+        email=payload["email"],
+        redis=redis,
+    )
     return MFASetupResponse(secret=plain_secret, otpauth_uri=uri)
 
 
@@ -64,30 +66,19 @@ async def verify_setup_mfa(
 ) -> None:
     """Confirm MFA setup by submitting the first valid TOTP code.
 
-    Encrypts and persists the secret, sets mfa_enabled=True.
-    The pending in-memory secret is cleared after this call.
-
     Requires: valid Bearer token (authenticated user only).
 
     Raises:
-        400 — invalid code, MFA already enabled, or no pending setup found
+        400 — invalid code, no pending setup, or MFA already enabled
+        409 — MFA already enabled
         429 — too many attempts
     """
-    user_id = payload["sub"]
-    plain_secret = _pending_setup_secrets.get(user_id)
-    if not plain_secret:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="No pending MFA setup found. Call POST /auth/mfa/setup first.",
-        )
     await mfa_service.verify_setup_mfa(
-        user_id=uuid.UUID(user_id),
-        plain_secret=plain_secret,
+        user_id=uuid.UUID(payload["sub"]),
         code=data.code,
         session=session,
         redis=redis,
     )
-    _pending_setup_secrets.pop(user_id, None)
 
 
 @mfa_router.post(
@@ -102,46 +93,19 @@ async def mfa_challenge(
     """Complete login by submitting the TOTP code and MFA session token.
 
     Called after POST /auth/login returns 202 (mfa_required=true).
-    On success returns a JWT access token (same shape as normal login 200).
-    The client should use POST /auth/refresh to obtain a refresh token pair.
+    Returns a JWT access token on success.
 
     Raises:
         401 — session expired/invalid or token mismatch
         400 — invalid TOTP code
         429 — too many attempts
     """
-    # The mfa_session_token is a compound value "{user_id}:{token}" so the
-    # challenge endpoint can decode user_id without an extra lookup table.
-    try:
-        user_id_str, session_token = data.mfa_session_token.split(":", 1)
-        user_id = uuid.UUID(user_id_str)
-    except (ValueError, AttributeError) as exc:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid MFA session token format.",
-        ) from exc
-
-    await mfa_service.complete_mfa_login(
-        user_id=user_id,
-        session_token=session_token,
+    return await mfa_service.complete_mfa_challenge(
+        mfa_session_token=data.mfa_session_token,
         code=data.code,
         session=session,
         redis=redis,
     )
-
-    repo = UserRepository(session)
-    user = await repo.get_by_id(user_id)
-    if not user:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found."
-        )
-
-    access_token = issue_access_token(
-        user_id=str(user.id),
-        email=user.email,
-        role=user.role_code,
-    )
-    return {"access_token": access_token, "token_type": "bearer", "expires_in": 900}
 
 
 @mfa_router.post(
@@ -166,9 +130,8 @@ async def disable_mfa(
         401 — wrong password
         429 — too many attempts
     """
-    user_id = payload["sub"]
     await mfa_service.disable_mfa(
-        user_id=uuid.UUID(user_id),
+        user_id=uuid.UUID(payload["sub"]),
         password=data.password,
         code=data.code,
         session=session,

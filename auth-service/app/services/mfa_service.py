@@ -10,9 +10,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.repositories.user_repo import UserRepository
+from app.services.jwt_handler import issue_access_token
 from app.services.password import verify_password
 
 _MFA_SESSION_TTL = 300  # 5 minutes
+_MFA_PENDING_SECRET_TTL = 600  # 10 minutes — time to complete setup after scanning QR
 _MFA_RATE_LIMIT_MAX = 5  # max attempts
 _MFA_RATE_LIMIT_TTL = 300  # per 5 minutes
 
@@ -118,49 +120,65 @@ async def _check_rate_limit(user_id: uuid.UUID, redis: object) -> None:
         )
 
 
-async def setup_mfa(user_id: uuid.UUID, email: str) -> tuple[str, str]:
-    """Generate a new TOTP secret for a user — does NOT save to DB yet.
+async def setup_mfa(user_id: uuid.UUID, email: str, redis: object) -> tuple[str, str]:
+    """Generate a new TOTP secret and store it temporarily in Redis.
 
-    The secret is returned in plain form so it can be displayed once in
-    the QR code. The caller (verify_setup_mfa) saves the encrypted version.
+    The plain secret is stored at auth:mfa:pending:{user_id} with a 10-minute
+    TTL — long enough for the user to scan the QR and submit the first code.
+    The encrypted version is only persisted after verify_setup_mfa succeeds.
 
     Args:
         user_id: The authenticated user's UUID.
         email: Used as the TOTP account label in the QR code.
+        redis: Active Redis client.
 
     Returns:
         Tuple of (plain_secret, otpauth_uri).
     """
     plain_secret, uri = generate_totp_secret(email)
+    await redis.set(
+        f"auth:mfa:pending:{user_id}", plain_secret, ex=_MFA_PENDING_SECRET_TTL
+    )
     return plain_secret, uri
 
 
 async def verify_setup_mfa(
     user_id: uuid.UUID,
-    plain_secret: str,
     code: str,
     session: AsyncSession,
     redis: object,
 ) -> None:
     """Confirm MFA setup by verifying the first TOTP code, then save to DB.
 
+    Retrieves the pending plain secret from Redis (stored by setup_mfa),
+    validates the TOTP code, encrypts the secret, and persists it.
+    Clears the pending Redis key on success or failure to prevent reuse.
+
     Args:
         user_id: The authenticated user's UUID.
-        plain_secret: The Base32 secret shown to the user during setup.
         code: First 6-digit code from authenticator app to confirm pairing.
         session: Active AsyncSession.
         redis: Active Redis client.
 
     Raises:
-        HTTPException 400: Invalid TOTP code.
+        HTTPException 400: No pending setup, invalid TOTP code.
         HTTPException 409: MFA already enabled for this user.
         HTTPException 429: Too many attempts.
     """
     await _check_rate_limit(user_id, redis)
 
+    pending_key = f"auth:mfa:pending:{user_id}"
+    plain_secret = await redis.get(pending_key)
+    if not plain_secret:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No pending MFA setup found. Call POST /auth/mfa/setup first.",
+        )
+
     repo = UserRepository(session)
     user = await repo.get_by_id(user_id)
     if user and user.mfa_enabled:
+        await redis.delete(pending_key)
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="MFA is already enabled for this account.",
@@ -175,6 +193,7 @@ async def verify_setup_mfa(
     encrypted = _encrypt_secret(plain_secret)
     await repo.update_mfa_fields(user_id, mfa_secret=encrypted, mfa_enabled=True)
     await session.commit()
+    await redis.delete(pending_key)
 
 
 async def disable_mfa(
@@ -308,3 +327,62 @@ async def complete_mfa_login(
 
     # one-time use — delete session immediately after successful verification
     await redis.delete(key)
+
+
+async def complete_mfa_challenge(
+    mfa_session_token: str,
+    code: str,
+    session: AsyncSession,
+    redis: object,
+) -> dict:
+    """Parse the compound session token, validate TOTP, and issue a JWT.
+
+    Owns the full challenge flow — compound token parsing, session
+    validation, TOTP verification, user lookup, and token issuance.
+    The router delegates entirely to this function.
+
+    Args:
+        mfa_session_token: Compound "{user_id}:{token}" string from the 202 response.
+        code: 6-digit TOTP code from the authenticator app.
+        session: Active AsyncSession.
+        redis: Active Redis client.
+
+    Returns:
+        Dict with access_token, token_type, and expires_in.
+
+    Raises:
+        HTTPException 401: Invalid token format, session expired/mismatch, user not found.
+        HTTPException 400: Invalid TOTP code.
+        HTTPException 429: Too many attempts.
+    """
+    try:
+        user_id_str, session_token = mfa_session_token.split(":", 1)
+        user_id = uuid.UUID(user_id_str)
+    except (ValueError, AttributeError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid MFA session token format.",
+        ) from exc
+
+    await complete_mfa_login(
+        user_id=user_id,
+        session_token=session_token,
+        code=code,
+        session=session,
+        redis=redis,
+    )
+
+    repo = UserRepository(session)
+    user = await repo.get_by_id(user_id)
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="User not found.",
+        )
+
+    access_token = issue_access_token(
+        user_id=str(user.id),
+        email=user.email,
+        role=user.role_code,
+    )
+    return {"access_token": access_token, "token_type": "bearer", "expires_in": 900}
