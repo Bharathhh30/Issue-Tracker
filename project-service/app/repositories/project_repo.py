@@ -1,9 +1,12 @@
 import uuid
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.project import Project
+
+_UNSET: Any = object()  # sentinel to distinguish "not provided" from None
 
 
 class ProjectRepository:
@@ -40,10 +43,24 @@ class ProjectRepository:
         )
         return result.scalar_one_or_none()
 
+    async def update(
+        self,
+        project: Project,
+        name: str | None = None,
+        description: str | None = _UNSET,
+    ) -> Project:
+        if name is not None:
+            project.name = name
+        if description is not _UNSET:
+            project.description = description
+        await self.session.flush()
+        await self.session.refresh(project)
+        return project
+
     async def get_by_user(self, user_id: uuid.UUID) -> list[Project]:
         result = await self.session.execute(
             select(Project)
-            .where(Project.owner_id == user_id)
+            .where(Project.owner_id == user_id, ~Project.is_archived)
             .order_by(Project.created_at.desc()),
         )
         return list(result.scalars().all())

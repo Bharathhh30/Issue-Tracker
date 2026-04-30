@@ -73,12 +73,10 @@ def make_token():
 
     def _make(
         user_id: uuid.UUID = TEST_USER_ID,
-        role: str = "USER",
         expire_seconds: int = 900,
     ) -> str:
         payload = {
-            "user_id": str(user_id),
-            "role": role,
+            "sub": str(user_id),
             "iat": datetime.now(tz=UTC),
             "exp": datetime(2099, 1, 1, tzinfo=UTC),
         }
@@ -137,7 +135,6 @@ async def client():
     app.dependency_overrides[get_db] = lambda: mock_session
     app.dependency_overrides[get_current_user] = lambda: CurrentUser(
         id=TEST_USER_ID,
-        role="USER",
     )
 
     async with AsyncClient(
