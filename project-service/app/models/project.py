@@ -54,7 +54,7 @@ class Project(Base):
         Integer, server_default=text("0"), nullable=False
     )
     owner_id: Mapped[uuid.UUID] = mapped_column(Uuid, nullable=False)
-    is_archived: Mapped[bool] = mapped_column(
+    is_deleted: Mapped[bool] = mapped_column(
         Boolean, server_default=text("false"), nullable=False
     )
     created_at: Mapped[datetime] = mapped_column(

@@ -26,7 +26,7 @@ const DashboardPage = () => {
 };
 
 export const router = createBrowserRouter([
-  // ── Root always goes to login ──
+  // ── Root redirect to login ──
   { path: "/", element: <Navigate to="/login" replace /> },
 
   // ── Protected routes ──
