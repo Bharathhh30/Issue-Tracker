@@ -9,6 +9,13 @@ import type {
 } from "@/types/auth";
 
 export const authService = {
+  loginRaw: async (payload: LoginPayload) => {
+    const response = await apiClient.post("/api/v1/auth/login", payload, {
+      validateStatus: (status) => status === 200 || status === 202,
+    });
+    return response;
+  },
+
   login: async (payload: LoginPayload): Promise<AuthResponse> => {
     const { data } = await apiClient.post<AuthResponse>("/api/v1/auth/login", payload);
     return data;
