@@ -33,11 +33,6 @@ export const authService = {
   },
 
   logout: async () => {
-    try {
-      await apiClient.post("/api/v1/auth/logout");
-    } finally {
-      // Store and redirect are handled by the caller (useLogout / AuthGuard)
-      window.location.href = "/login";
-    }
+    await apiClient.post("/api/v1/auth/logout");
   },
 };
