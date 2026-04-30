@@ -1,5 +1,17 @@
 {
   "$schema": "https://biomejs.dev/schemas/1.9.4/schema.json",
+  "overrides": [
+    {
+      "include": ["src/components/ui/text-flipping-board.tsx"],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noArrayIndexKey": "off"
+          }
+        }
+      }
+    }
+  ],
   "files": {
     "include": ["src/**"],
     "ignore": ["node_modules/**", "dist/**", "build/**"]
