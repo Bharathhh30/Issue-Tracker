@@ -6,12 +6,49 @@ import StaggerList from "@/components/motion/StaggerList";
 import CreateProjectDialog from "@/components/projects/CreateProjectDialog";
 import EmptyProjectsState from "@/components/projects/EmptyProjectsState";
 import ProjectCard from "@/components/projects/ProjectCard";
+import { Button } from "@/components/ui/button";
 import { useProjects } from "@/hooks/useProjects";
+import type { Project } from "@/types/project";
+import { AlertCircle, Plus } from "lucide-react";
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { toast } from "sonner";
 
 const HomePage = () => {
-  const { data: projects, isLoading, isError } = useProjects();
+  const { data: projects, isLoading, isError, error, refetch } = useProjects();
+  const navigate = useNavigate();
+  const [dialogOpen, setDialogOpen] = useState(false);
 
   const hasProjects = !isLoading && !isError && projects && projects.length > 0;
+
+  const handleProjectCreated = (project: Project) => {
+    toast.success("Project created successfully");
+    navigate(`/projects/${project.id}`);
+  };
+
+  // Error state
+  if (isError) {
+    return (
+      <PageWrapper>
+        <div className="flex items-center justify-center min-h-[60vh]">
+          <div className="text-center space-y-6 bg-muted/30 rounded-lg border p-8 max-w-md">
+            <div className="flex justify-center">
+              <AlertCircle className="size-12 text-destructive" />
+            </div>
+            <div className="space-y-2">
+              <h2 className="text-lg font-semibold text-foreground">Failed to load projects</h2>
+              <p className="text-sm text-muted-foreground">
+                {error?.message || "Something went wrong. Please try again."}
+              </p>
+            </div>
+            <Button onClick={() => refetch()} variant="outline" size="sm">
+              Try Again
+            </Button>
+          </div>
+        </div>
+      </PageWrapper>
+    );
+  }
 
   return (
     <PageWrapper>
@@ -23,15 +60,21 @@ const HomePage = () => {
             Manage and track all your projects in one place.
           </p>
         </div>
-        <CreateProjectDialog />
+        <Button
+          onClick={() => setDialogOpen(true)}
+          className="bg-amber-600 hover:bg-amber-700 text-white shadow-sm"
+        >
+          <Plus className="size-4 mr-2" />
+          New Project
+        </Button>
       </div>
 
-      {/* Empty State (loading, error, or no projects) */}
+      {/* Empty State (loading or no projects) */}
       {!hasProjects && <EmptyProjectsState />}
 
       {/* Project Grid */}
       {hasProjects && (
-        <StaggerList className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+        <StaggerList className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {projects.map((project) => (
             <StaggerItem key={project.id}>
               <ProjectCard project={project} />
@@ -39,6 +82,13 @@ const HomePage = () => {
           ))}
         </StaggerList>
       )}
+
+      {/* Create Project Dialog */}
+      <CreateProjectDialog
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+        onProjectCreated={handleProjectCreated}
+      />
     </PageWrapper>
   );
 };
