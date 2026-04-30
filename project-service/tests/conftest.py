@@ -5,14 +5,9 @@ from datetime import UTC, datetime
 from unittest.mock import AsyncMock
 
 import pytest
-
-# --- Load test env vars from .env.test BEFORE any app imports ---
-from dotenv import load_dotenv
-
-load_dotenv(".env.test", override=True)
-
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
+from dotenv import load_dotenv
 from httpx import ASGITransport, AsyncClient
 from jose import jwt
 
@@ -20,6 +15,9 @@ from app.config import Settings, get_settings
 from app.db.session import get_db
 from app.dependencies.auth import CurrentUser, get_current_user
 from app.main import app
+
+load_dotenv(".env.test", override=True)
+
 
 _private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 _public_key = _private_key.public_key()
