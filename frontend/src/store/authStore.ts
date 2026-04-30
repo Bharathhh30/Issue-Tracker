@@ -12,6 +12,6 @@ export const useAuthStore = create<AuthState>((set) => ({
   accessToken: null,
   isInitialized: false,
   setAccessToken: (token) => set({ accessToken: token }),
-  clearAuth: () => set({ accessToken: null, isInitialized: false }),
+  clearAuth: () => set({ accessToken: null }),
   setInitialized: () => set({ isInitialized: true }),
 }));
