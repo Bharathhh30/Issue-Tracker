@@ -42,7 +42,7 @@ class ProjectResponse(BaseModel):
     key_prefix: str
     issue_seq: int
     owner_id: uuid.UUID
-    is_archived: bool
+    is_deleted: bool
     created_at: datetime
     updated_at: datetime
 
@@ -55,7 +55,7 @@ class ProjectListResponse(BaseModel):
     description: str | None
     key_prefix: str
     owner_id: uuid.UUID
-    is_archived: bool
+    is_deleted: bool
     created_at: datetime
 
 

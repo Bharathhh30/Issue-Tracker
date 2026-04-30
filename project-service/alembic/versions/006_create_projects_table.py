@@ -36,7 +36,7 @@ def upgrade() -> None:
         ),
         sa.Column("owner_id", sa.Uuid(), nullable=False),
         sa.Column(
-            "is_archived",
+            "is_deleted",
             sa.Boolean(),
             nullable=False,
             server_default=sa.text("false"),
