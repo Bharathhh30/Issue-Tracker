@@ -2,6 +2,7 @@
 
 import asyncio
 import os
+from dotenv import load_dotenv
 from logging.config import fileConfig
 
 from sqlalchemy import pool
@@ -21,21 +22,17 @@ import app.models.refresh_token  # noqa: F401, E402
 import app.models.user  # noqa: F401, E402
 from app.db.base import Base  # noqa: E402
 
+load_dotenv()
+
 target_metadata = Base.metadata
 
 
 def get_url() -> str:
-    """Resolve DATABASE_URL from settings, falling back to env var for CI contexts."""
-    try:
-        from app.config import settings
-
-        return settings.DATABASE_URL
-    except Exception:
-        # Fallback for bare `alembic` CLI calls outside the app context
-        return os.environ.get(
-            "DATABASE_URL",
-            "postgresql+asyncpg://postgres:postgres@localhost:5432/auth_db",
-        )
+    """Resolve DATABASE_URL from .env file."""
+    return os.environ.get(
+        "DATABASE_URL",
+        "postgresql+asyncpg://postgres:postgres@localhost:5440/auth_db",
+    )
 
 
 def run_migrations_offline() -> None:
