@@ -6,7 +6,11 @@ export const useLogout = () => {
 
   const logout = async () => {
     clearAuth(); // immediately clear token in memory
-    await authService.logout(); // call backend to invalidate refresh cookie
+    try {
+      await authService.logout(); // call backend to invalidate refresh cookie
+    } catch {
+      // Silently handle logout API errors - local logout already completed
+    }
   };
 
   return { logout };
