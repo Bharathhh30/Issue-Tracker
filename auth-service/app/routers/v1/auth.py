@@ -13,6 +13,7 @@ Public endpoints (no JWT required):
 from typing import Any
 
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Response, status
+from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
@@ -27,6 +28,7 @@ from app.schemas.auth import (
     RegisterResponse,
     TokenResponse,
 )
+from app.schemas.mfa import MFARequiredResponse
 from app.services import auth_service
 from app.services.jwt_handler import get_jwks
 
@@ -93,25 +95,44 @@ async def register(
 
 @auth_router.post(
     "/login",
-    response_model=TokenResponse,
+    response_model=None,
     status_code=status.HTTP_200_OK,
+    responses={
+        200: {"model": TokenResponse},
+        202: {"model": MFARequiredResponse},
+    },
 )
 async def login(
     data: LoginRequest,
     response: Response,
     session: AsyncSession = Depends(get_db),
     redis: Any = Depends(get_redis),
-) -> TokenResponse:
+):
     """Authenticate with email and password.
 
     Returns an RS256 access token (15-minute lifetime) and sets a
-    refresh_token httpOnly Secure cookie (7-day lifetime). Uses a
-    constant-time bcrypt comparison to prevent timing-based enumeration.
+    refresh_token httpOnly Secure cookie (7-day lifetime) when MFA is
+    not enabled. When MFA is enabled, returns HTTP 202 with an
+    mfa_session_token — submit it to POST /auth/mfa/challenge with a
+    TOTP code to complete login.
+
+    Uses a constant-time bcrypt comparison to prevent timing-based enumeration.
 
     Raises:
         401 Unauthorized — wrong credentials or deactivated account
     """
-    access_token, raw_refresh, _ = await auth_service.login(data, session, redis)
+    access_token, raw_refresh, _, mfa_session_token = await auth_service.login(
+        data, session, redis
+    )
+
+    if mfa_session_token is not None:
+        return JSONResponse(
+            status_code=status.HTTP_202_ACCEPTED,
+            content=MFARequiredResponse(
+                mfa_session_token=mfa_session_token
+            ).model_dump(),
+        )
+
     _set_refresh_cookie(response, raw_refresh)
     return TokenResponse(access_token=access_token)
 
