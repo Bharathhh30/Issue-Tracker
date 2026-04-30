@@ -9,6 +9,6 @@ export const useProjects = () => {
     queryFn: projectService.list,
     staleTime: 60_000,
     gcTime: 300_000,
-    retry: 1,
+    retry: 2,
   });
 };
