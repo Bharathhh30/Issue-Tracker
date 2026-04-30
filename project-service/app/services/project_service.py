@@ -131,7 +131,9 @@ async def update_project(
     try:
         project = await project_repo.update(project, name=name, description=desc_value)
     except DatabaseIntegrityException as e:
-        raise DatabaseIntegrityException(detail=f"Update violates constraint: {e.detail}") from e
+        raise DatabaseIntegrityException(
+            detail=f"Update violates constraint: {e.detail}"
+        ) from e
 
     try:
         await session.commit()

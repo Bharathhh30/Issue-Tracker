@@ -8,7 +8,9 @@ class ProjectServiceBaseException(Exception):
 
     status_code: int = 500
 
-    def __init__(self, message: str = "An unexpected error occurred.", detail: str | None = None) -> None:
+    def __init__(
+        self, message: str = "An unexpected error occurred.", detail: str | None = None
+    ) -> None:
         self.message = message
         self.detail = detail
         super().__init__(message)
@@ -48,7 +50,9 @@ class DatabaseIntegrityException(ProjectServiceBaseException):
     status_code = 409
 
     def __init__(self, detail: str | None = None) -> None:
-        super().__init__(message="Database integrity constraint violated.", detail=detail)
+        super().__init__(
+            message="Database integrity constraint violated.", detail=detail
+        )
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -123,7 +127,9 @@ class MemberAlreadyExistsException(ProjectServiceBaseException):
 
     def __init__(self, user_id: str | None = None) -> None:
         detail = f"user_id={user_id}" if user_id else None
-        super().__init__(message="User is already a member of this project.", detail=detail)
+        super().__init__(
+            message="User is already a member of this project.", detail=detail
+        )
 
 
 class RoleNotFoundException(ProjectServiceBaseException):

@@ -336,9 +336,7 @@ class TestAddMember:
 
 
 class TestGetProject:
-    @patch(
-        "app.routes.v1.projects.project_service.get_project", new_callable=AsyncMock
-    )
+    @patch("app.routes.v1.projects.project_service.get_project", new_callable=AsyncMock)
     async def test_get_project_success(self, mock_get, client):
         mock_get.return_value = StubProject()
 
@@ -353,9 +351,7 @@ class TestGetProject:
         assert data["key_prefix"] == "MP"
         mock_get.assert_awaited_once()
 
-    @patch(
-        "app.routes.v1.projects.project_service.get_project", new_callable=AsyncMock
-    )
+    @patch("app.routes.v1.projects.project_service.get_project", new_callable=AsyncMock)
     async def test_get_project_not_found(self, mock_get, client):
         fake_id = uuid.uuid4()
         mock_get.side_effect = ProjectNotFoundException(str(fake_id))

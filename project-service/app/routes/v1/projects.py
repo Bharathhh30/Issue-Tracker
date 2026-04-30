@@ -50,9 +50,7 @@ async def list_projects(
 ) -> DataResponse[list[ProjectListResponse]]:
     """List all projects owned by the authenticated user."""
     projects = await project_service.list_user_projects(session, user.id)
-    return DataResponse(
-        data=[ProjectListResponse.model_validate(p) for p in projects]
-    )
+    return DataResponse(data=[ProjectListResponse.model_validate(p) for p in projects])
 
 
 @router.get(
