@@ -3,8 +3,16 @@ from datetime import UTC, datetime
 from unittest.mock import AsyncMock, patch
 
 import pytest
-from fastapi import HTTPException, status
 
+from app.exceptions import (
+    DuplicateKeyPrefixException,
+    MemberAlreadyExistsException,
+    NotProjectManagerException,
+    ProjectAlreadyDeletedException,
+    ProjectNotFoundException,
+    ProjectRoleNotSeededException,
+    RoleNotFoundException,
+)
 from tests.conftest import (
     OTHER_USER_ID,
     TEST_PROJECT_ID,
@@ -33,7 +41,7 @@ class TestHealthCheck:
 
 class TestCreateProject:
     @patch(
-        "app.routers.projects.project_service.create_project", new_callable=AsyncMock
+        "app.routes.v1.projects.project_service.create_project", new_callable=AsyncMock
     )
     async def test_create_project_success(self, mock_create, client):
         mock_create.return_value = StubProject()
@@ -44,16 +52,18 @@ class TestCreateProject:
         )
 
         assert resp.status_code == 201
-        data = resp.json()
+        body = resp.json()
+        assert body["message"] == "Success"
+        data = body["data"]
         assert data["name"] == "My Project"
         assert data["key_prefix"] == "MP"
         assert data["owner_id"] == str(TEST_USER_ID)
         assert data["issue_seq"] == 0
-        assert data["is_archived"] is False
+        assert data["is_deleted"] is False
         mock_create.assert_awaited_once()
 
     @patch(
-        "app.routers.projects.project_service.create_project", new_callable=AsyncMock
+        "app.routes.v1.projects.project_service.create_project", new_callable=AsyncMock
     )
     async def test_create_project_with_description(self, mock_create, client):
         stub = StubProject(description="Detailed description")
@@ -69,16 +79,13 @@ class TestCreateProject:
         )
 
         assert resp.status_code == 201
-        assert resp.json()["description"] == "Detailed description"
+        assert resp.json()["data"]["description"] == "Detailed description"
 
     @patch(
-        "app.routers.projects.project_service.create_project", new_callable=AsyncMock
+        "app.routes.v1.projects.project_service.create_project", new_callable=AsyncMock
     )
     async def test_create_project_duplicate_key_prefix(self, mock_create, client):
-        mock_create.side_effect = HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Key prefix 'MP' is already in use.",
-        )
+        mock_create.side_effect = DuplicateKeyPrefixException("MP")
 
         resp = await client.post(
             "/api/v1/projects",
@@ -86,7 +93,9 @@ class TestCreateProject:
         )
 
         assert resp.status_code == 409
-        assert "already in use" in resp.json()["detail"]
+        error = resp.json()["error"]
+        assert "already in use" in error["message"]
+        assert error["detail"] == "key_prefix=MP"
 
     async def test_create_project_invalid_key_prefix_lowercase(self, client):
         resp = await client.post(
@@ -94,6 +103,7 @@ class TestCreateProject:
             json={"name": "Bad Prefix", "key_prefix": "mp"},
         )
         assert resp.status_code == 422
+        assert resp.json()["error"]["message"] == "Invalid request data."
 
     async def test_create_project_invalid_key_prefix_too_short(self, client):
         resp = await client.post(
@@ -101,6 +111,7 @@ class TestCreateProject:
             json={"name": "Bad Prefix", "key_prefix": "A"},
         )
         assert resp.status_code == 422
+        assert resp.json()["error"]["message"] == "Invalid request data."
 
     async def test_create_project_invalid_key_prefix_too_long(self, client):
         resp = await client.post(
@@ -108,6 +119,7 @@ class TestCreateProject:
             json={"name": "Bad Prefix", "key_prefix": "ABCDEFGHIJK"},
         )
         assert resp.status_code == 422
+        assert resp.json()["error"]["message"] == "Invalid request data."
 
     async def test_create_project_invalid_key_prefix_with_digits(self, client):
         resp = await client.post(
@@ -115,6 +127,7 @@ class TestCreateProject:
             json={"name": "Bad Prefix", "key_prefix": "AB12"},
         )
         assert resp.status_code == 422
+        assert resp.json()["error"]["message"] == "Invalid request data."
 
     async def test_create_project_empty_name(self, client):
         resp = await client.post(
@@ -122,6 +135,7 @@ class TestCreateProject:
             json={"name": "", "key_prefix": "XY"},
         )
         assert resp.status_code == 422
+        assert resp.json()["error"]["message"] == "Invalid request data."
 
     async def test_create_project_missing_name(self, client):
         resp = await client.post(
@@ -129,6 +143,7 @@ class TestCreateProject:
             json={"key_prefix": "XY"},
         )
         assert resp.status_code == 422
+        assert resp.json()["error"]["message"] == "Invalid request data."
 
     async def test_create_project_missing_key_prefix(self, client):
         resp = await client.post(
@@ -136,6 +151,7 @@ class TestCreateProject:
             json={"name": "No Prefix"},
         )
         assert resp.status_code == 422
+        assert resp.json()["error"]["message"] == "Invalid request data."
 
     async def test_create_project_name_too_long(self, client):
         resp = await client.post(
@@ -143,6 +159,7 @@ class TestCreateProject:
             json={"name": "A" * 256, "key_prefix": "XY"},
         )
         assert resp.status_code == 422
+        assert resp.json()["error"]["message"] == "Invalid request data."
 
     async def test_create_project_description_too_long(self, client):
         resp = await client.post(
@@ -154,6 +171,7 @@ class TestCreateProject:
             },
         )
         assert resp.status_code == 422
+        assert resp.json()["error"]["message"] == "Invalid request data."
 
     async def test_create_project_no_auth(self, unauthed_client):
         resp = await unauthed_client.post(
@@ -170,7 +188,7 @@ class TestCreateProject:
 
 class TestListProjects:
     @patch(
-        "app.routers.projects.project_service.list_user_projects",
+        "app.routes.v1.projects.project_service.list_user_projects",
         new_callable=AsyncMock,
     )
     async def test_list_projects_returns_results(self, mock_list, client):
@@ -186,13 +204,15 @@ class TestListProjects:
         resp = await client.get("/api/v1/projects")
 
         assert resp.status_code == 200
-        data = resp.json()
+        body = resp.json()
+        assert body["message"] == "Success"
+        data = body["data"]
         assert len(data) == 2
         assert data[0]["name"] == "My Project"
         assert data[1]["name"] == "Second"
 
     @patch(
-        "app.routers.projects.project_service.list_user_projects",
+        "app.routes.v1.projects.project_service.list_user_projects",
         new_callable=AsyncMock,
     )
     async def test_list_projects_empty(self, mock_list, client):
@@ -201,7 +221,9 @@ class TestListProjects:
         resp = await client.get("/api/v1/projects")
 
         assert resp.status_code == 200
-        assert resp.json() == []
+        body = resp.json()
+        assert body["data"] == []
+        assert body["message"] == "Success"
 
     async def test_list_projects_no_auth(self, unauthed_client):
         resp = await unauthed_client.get("/api/v1/projects")
@@ -214,7 +236,7 @@ class TestListProjects:
 
 
 class TestAddMember:
-    @patch("app.routers.projects.project_service.add_member", new_callable=AsyncMock)
+    @patch("app.routes.v1.projects.project_service.add_member", new_callable=AsyncMock)
     async def test_add_member_success(self, mock_add, client):
         mock_add.return_value = StubProjectMember()
 
@@ -224,32 +246,31 @@ class TestAddMember:
         )
 
         assert resp.status_code == 201
-        data = resp.json()
+        body = resp.json()
+        assert body["message"] == "Success"
+        data = body["data"]
         assert data["user_id"] == str(OTHER_USER_ID)
         assert data["role"]["code"] == "PROJECT_MANAGER"
         mock_add.assert_awaited_once()
 
-    @patch("app.routers.projects.project_service.add_member", new_callable=AsyncMock)
+    @patch("app.routes.v1.projects.project_service.add_member", new_callable=AsyncMock)
     async def test_add_member_project_not_found(self, mock_add, client):
-        mock_add.side_effect = HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Project not found.",
-        )
+        fake_id = uuid.uuid4()
+        mock_add.side_effect = ProjectNotFoundException(str(fake_id))
 
         resp = await client.post(
-            f"/api/v1/projects/{uuid.uuid4()}/members",
+            f"/api/v1/projects/{fake_id}/members",
             json={"user_id": str(OTHER_USER_ID), "role_code": "DEVELOPER"},
         )
 
         assert resp.status_code == 404
-        assert resp.json()["detail"] == "Project not found."
+        error = resp.json()["error"]
+        assert "not found" in error["message"]
+        assert str(fake_id) in error["detail"]
 
-    @patch("app.routers.projects.project_service.add_member", new_callable=AsyncMock)
+    @patch("app.routes.v1.projects.project_service.add_member", new_callable=AsyncMock)
     async def test_add_member_duplicate(self, mock_add, client):
-        mock_add.side_effect = HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="User is already a member of this project.",
-        )
+        mock_add.side_effect = MemberAlreadyExistsException(str(OTHER_USER_ID))
 
         resp = await client.post(
             f"/api/v1/projects/{TEST_PROJECT_ID}/members",
@@ -257,15 +278,12 @@ class TestAddMember:
         )
 
         assert resp.status_code == 409
-        assert "already a member" in resp.json()["detail"]
+        error = resp.json()["error"]
+        assert "already a member" in error["message"]
 
-    @patch("app.routers.projects.project_service.add_member", new_callable=AsyncMock)
+    @patch("app.routes.v1.projects.project_service.add_member", new_callable=AsyncMock)
     async def test_add_member_role_not_found(self, mock_add, client):
-        mock_add.side_effect = HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Role 'BADCODE' does not exist for this project. "
-            "Create the role for this project first.",
-        )
+        mock_add.side_effect = RoleNotFoundException("BADCODE")
 
         resp = await client.post(
             f"/api/v1/projects/{TEST_PROJECT_ID}/members",
@@ -273,7 +291,8 @@ class TestAddMember:
         )
 
         assert resp.status_code == 400
-        assert "does not exist" in resp.json()["detail"]
+        error = resp.json()["error"]
+        assert "does not exist" in error["message"]
 
     async def test_add_member_invalid_user_id(self, client):
         resp = await client.post(
@@ -312,6 +331,115 @@ class TestAddMember:
 
 
 # ===================================================================
+# GET /api/v1/projects/{project_id}
+# ===================================================================
+
+
+class TestGetProject:
+    @patch(
+        "app.routes.v1.projects.project_service.get_project", new_callable=AsyncMock
+    )
+    async def test_get_project_success(self, mock_get, client):
+        mock_get.return_value = StubProject()
+
+        resp = await client.get(f"/api/v1/projects/{TEST_PROJECT_ID}")
+
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["message"] == "Success"
+        data = body["data"]
+        assert data["id"] == str(TEST_PROJECT_ID)
+        assert data["name"] == "My Project"
+        assert data["key_prefix"] == "MP"
+        mock_get.assert_awaited_once()
+
+    @patch(
+        "app.routes.v1.projects.project_service.get_project", new_callable=AsyncMock
+    )
+    async def test_get_project_not_found(self, mock_get, client):
+        fake_id = uuid.uuid4()
+        mock_get.side_effect = ProjectNotFoundException(str(fake_id))
+
+        resp = await client.get(f"/api/v1/projects/{fake_id}")
+
+        assert resp.status_code == 404
+        error = resp.json()["error"]
+        assert "not found" in error["message"]
+
+    async def test_get_project_invalid_id(self, client):
+        resp = await client.get("/api/v1/projects/not-a-uuid")
+        assert resp.status_code == 422
+
+    async def test_get_project_no_auth(self, unauthed_client):
+        resp = await unauthed_client.get(f"/api/v1/projects/{TEST_PROJECT_ID}")
+        assert resp.status_code in (401, 403)
+
+
+# ===================================================================
+# DELETE /api/v1/projects/{project_id}
+# ===================================================================
+
+
+class TestDeleteProject:
+    @patch(
+        "app.routes.v1.projects.project_service.delete_project", new_callable=AsyncMock
+    )
+    async def test_delete_project_success(self, mock_delete, client):
+        mock_delete.return_value = None
+
+        resp = await client.delete(f"/api/v1/projects/{TEST_PROJECT_ID}")
+
+        assert resp.status_code == 204
+        assert resp.content == b""
+        mock_delete.assert_awaited_once()
+
+    @patch(
+        "app.routes.v1.projects.project_service.delete_project", new_callable=AsyncMock
+    )
+    async def test_delete_project_not_found(self, mock_delete, client):
+        fake_id = uuid.uuid4()
+        mock_delete.side_effect = ProjectNotFoundException(str(fake_id))
+
+        resp = await client.delete(f"/api/v1/projects/{fake_id}")
+
+        assert resp.status_code == 404
+        error = resp.json()["error"]
+        assert "not found" in error["message"]
+
+    @patch(
+        "app.routes.v1.projects.project_service.delete_project", new_callable=AsyncMock
+    )
+    async def test_delete_project_already_deleted(self, mock_delete, client):
+        mock_delete.side_effect = ProjectAlreadyDeletedException(str(TEST_PROJECT_ID))
+
+        resp = await client.delete(f"/api/v1/projects/{TEST_PROJECT_ID}")
+
+        assert resp.status_code == 409
+        error = resp.json()["error"]
+        assert "already deleted" in error["message"]
+
+    @patch(
+        "app.routes.v1.projects.project_service.delete_project", new_callable=AsyncMock
+    )
+    async def test_delete_project_not_manager(self, mock_delete, client):
+        mock_delete.side_effect = NotProjectManagerException()
+
+        resp = await client.delete(f"/api/v1/projects/{TEST_PROJECT_ID}")
+
+        assert resp.status_code == 403
+        error = resp.json()["error"]
+        assert "project managers" in error["message"]
+
+    async def test_delete_project_invalid_id(self, client):
+        resp = await client.delete("/api/v1/projects/not-a-uuid")
+        assert resp.status_code == 422
+
+    async def test_delete_project_no_auth(self, unauthed_client):
+        resp = await unauthed_client.delete(f"/api/v1/projects/{TEST_PROJECT_ID}")
+        assert resp.status_code in (401, 403)
+
+
+# ===================================================================
 # Auth dependency tests (JWT validation via unauthed_client)
 # ===================================================================
 
@@ -322,7 +450,7 @@ class TestAuthDependency:
         token = make_token()
 
         with patch(
-            "app.routers.projects.project_service.list_user_projects",
+            "app.routes.v1.projects.project_service.list_user_projects",
             new_callable=AsyncMock,
             return_value=[],
         ):
@@ -481,7 +609,7 @@ class TestProjectServiceUnit:
 
         mock_session = AsyncMock()
 
-        with pytest.raises(HTTPException) as exc_info:
+        with pytest.raises(DuplicateKeyPrefixException):
             await create_project(
                 mock_session,
                 name="Dup",
@@ -489,8 +617,6 @@ class TestProjectServiceUnit:
                 key_prefix="MP",
                 owner_id=TEST_USER_ID,
             )
-
-        assert exc_info.value.status_code == 409
 
     @patch("app.services.project_service.MemberRepository")
     @patch("app.services.project_service.ProjectRepository")
@@ -506,7 +632,7 @@ class TestProjectServiceUnit:
 
         mock_session = AsyncMock()
 
-        with pytest.raises(HTTPException) as exc_info:
+        with pytest.raises(ProjectRoleNotSeededException):
             await create_project(
                 mock_session,
                 name="Project",
@@ -514,9 +640,6 @@ class TestProjectServiceUnit:
                 key_prefix="PR",
                 owner_id=TEST_USER_ID,
             )
-
-        assert exc_info.value.status_code == 500
-        assert "PROJECT_MANAGER" in exc_info.value.detail
 
     @patch("app.services.project_service.ProjectRepository")
     async def test_list_user_projects(self, MockProjRepo):
@@ -579,7 +702,7 @@ class TestProjectServiceUnit:
 
         mock_session = AsyncMock()
 
-        with pytest.raises(HTTPException) as exc_info:
+        with pytest.raises(ProjectNotFoundException):
             await add_member(
                 mock_session,
                 project_id=uuid.uuid4(),
@@ -587,8 +710,6 @@ class TestProjectServiceUnit:
                 role_code="DEVELOPER",
                 current_user_id=TEST_USER_ID,
             )
-
-        assert exc_info.value.status_code == 404
 
     @patch("app.services.project_service.MemberRepository")
     @patch("app.services.project_service.ProjectRepository")
@@ -612,7 +733,7 @@ class TestProjectServiceUnit:
 
         mock_session = AsyncMock()
 
-        with pytest.raises(HTTPException) as exc_info:
+        with pytest.raises(MemberAlreadyExistsException):
             await add_member(
                 mock_session,
                 project_id=TEST_PROJECT_ID,
@@ -620,8 +741,6 @@ class TestProjectServiceUnit:
                 role_code="DEVELOPER",
                 current_user_id=TEST_USER_ID,
             )
-
-        assert exc_info.value.status_code == 409
 
     @patch("app.services.project_service.MemberRepository")
     @patch("app.services.project_service.ProjectRepository")
@@ -646,7 +765,7 @@ class TestProjectServiceUnit:
 
         mock_session = AsyncMock()
 
-        with pytest.raises(HTTPException) as exc_info:
+        with pytest.raises(RoleNotFoundException):
             await add_member(
                 mock_session,
                 project_id=TEST_PROJECT_ID,
@@ -654,8 +773,6 @@ class TestProjectServiceUnit:
                 role_code="BADCODE",
                 current_user_id=TEST_USER_ID,
             )
-
-        assert exc_info.value.status_code == 400
 
 
 # ===================================================================
@@ -785,7 +902,7 @@ class TestSchemaValidation:
 
 class TestUpdateProject:
     @patch(
-        "app.routers.projects.project_service.update_project", new_callable=AsyncMock
+        "app.routes.v1.projects.project_service.update_project", new_callable=AsyncMock
     )
     async def test_update_project_name_only(self, mock_update, client):
         mock_update.return_value = StubProject(name="Updated Name")
@@ -796,12 +913,12 @@ class TestUpdateProject:
         )
 
         assert resp.status_code == 200
-        data = resp.json()
+        data = resp.json()["data"]
         assert data["name"] == "Updated Name"
         mock_update.assert_awaited_once()
 
     @patch(
-        "app.routers.projects.project_service.update_project", new_callable=AsyncMock
+        "app.routes.v1.projects.project_service.update_project", new_callable=AsyncMock
     )
     async def test_update_project_description_only(self, mock_update, client):
         mock_update.return_value = StubProject(description="New desc")
@@ -812,10 +929,10 @@ class TestUpdateProject:
         )
 
         assert resp.status_code == 200
-        assert resp.json()["description"] == "New desc"
+        assert resp.json()["data"]["description"] == "New desc"
 
     @patch(
-        "app.routers.projects.project_service.update_project", new_callable=AsyncMock
+        "app.routes.v1.projects.project_service.update_project", new_callable=AsyncMock
     )
     async def test_update_project_both_fields(self, mock_update, client):
         mock_update.return_value = StubProject(name="New", description="Desc")
@@ -826,12 +943,12 @@ class TestUpdateProject:
         )
 
         assert resp.status_code == 200
-        data = resp.json()
+        data = resp.json()["data"]
         assert data["name"] == "New"
         assert data["description"] == "Desc"
 
     @patch(
-        "app.routers.projects.project_service.update_project", new_callable=AsyncMock
+        "app.routes.v1.projects.project_service.update_project", new_callable=AsyncMock
     )
     async def test_update_project_set_description_to_null(self, mock_update, client):
         mock_update.return_value = StubProject(description=None)
@@ -842,16 +959,13 @@ class TestUpdateProject:
         )
 
         assert resp.status_code == 200
-        assert resp.json()["description"] is None
+        assert resp.json()["data"]["description"] is None
 
     @patch(
-        "app.routers.projects.project_service.update_project", new_callable=AsyncMock
+        "app.routes.v1.projects.project_service.update_project", new_callable=AsyncMock
     )
     async def test_update_project_not_found(self, mock_update, client):
-        mock_update.side_effect = HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Project not found.",
-        )
+        mock_update.side_effect = ProjectNotFoundException(str(uuid.uuid4()))
 
         resp = await client.patch(
             f"/api/v1/projects/{uuid.uuid4()}",
@@ -859,16 +973,13 @@ class TestUpdateProject:
         )
 
         assert resp.status_code == 404
-        assert resp.json()["detail"] == "Project not found."
+        assert "not found" in resp.json()["error"]["message"]
 
     @patch(
-        "app.routers.projects.project_service.update_project", new_callable=AsyncMock
+        "app.routes.v1.projects.project_service.update_project", new_callable=AsyncMock
     )
     async def test_update_project_forbidden_not_pm(self, mock_update, client):
-        mock_update.side_effect = HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Only project managers can perform this action.",
-        )
+        mock_update.side_effect = NotProjectManagerException()
 
         resp = await client.patch(
             f"/api/v1/projects/{TEST_PROJECT_ID}",
@@ -876,7 +987,7 @@ class TestUpdateProject:
         )
 
         assert resp.status_code == 403
-        assert "project managers" in resp.json()["detail"]
+        assert "project managers" in resp.json()["error"]["message"]
 
     async def test_update_project_empty_name(self, client):
         resp = await client.patch(
@@ -914,7 +1025,7 @@ class TestUpdateProject:
         assert resp.status_code in (401, 403)
 
     @patch(
-        "app.routers.projects.project_service.update_project", new_callable=AsyncMock
+        "app.routes.v1.projects.project_service.update_project", new_callable=AsyncMock
     )
     async def test_update_project_empty_body(self, mock_update, client):
         """Empty body means no fields to update — still valid, returns unchanged."""
@@ -979,15 +1090,13 @@ class TestUpdateProjectServiceUnit:
 
         mock_session = AsyncMock()
 
-        with pytest.raises(HTTPException) as exc_info:
+        with pytest.raises(ProjectNotFoundException):
             await update_project(
                 mock_session,
                 project_id=uuid.uuid4(),
                 user_id=TEST_USER_ID,
                 name="X",
             )
-
-        assert exc_info.value.status_code == 404
 
     @patch("app.services.project_service.MemberRepository")
     @patch("app.services.project_service.ProjectRepository")
@@ -1006,15 +1115,13 @@ class TestUpdateProjectServiceUnit:
 
         mock_session = AsyncMock()
 
-        with pytest.raises(HTTPException) as exc_info:
+        with pytest.raises(NotProjectManagerException):
             await update_project(
                 mock_session,
                 project_id=TEST_PROJECT_ID,
                 user_id=TEST_USER_ID,
                 name="Hack",
             )
-
-        assert exc_info.value.status_code == 403
 
     @patch("app.services.project_service.MemberRepository")
     @patch("app.services.project_service.ProjectRepository")
@@ -1031,15 +1138,13 @@ class TestUpdateProjectServiceUnit:
 
         mock_session = AsyncMock()
 
-        with pytest.raises(HTTPException) as exc_info:
+        with pytest.raises(NotProjectManagerException):
             await update_project(
                 mock_session,
                 project_id=TEST_PROJECT_ID,
                 user_id=OTHER_USER_ID,
                 name="Hack",
             )
-
-        assert exc_info.value.status_code == 403
 
     @patch("app.services.project_service.MemberRepository")
     @patch("app.services.project_service.ProjectRepository")
@@ -1060,15 +1165,13 @@ class TestUpdateProjectServiceUnit:
 
         mock_session = AsyncMock()
 
-        with pytest.raises(HTTPException) as exc_info:
+        with pytest.raises(NotProjectManagerException):
             await update_project(
                 mock_session,
                 project_id=TEST_PROJECT_ID,
                 user_id=TEST_USER_ID,
                 name="Hack",
             )
-
-        assert exc_info.value.status_code == 403
 
 
 # ===================================================================
@@ -1096,7 +1199,7 @@ class TestAddMemberRBACUnit:
 
         mock_session = AsyncMock()
 
-        with pytest.raises(HTTPException) as exc_info:
+        with pytest.raises(NotProjectManagerException):
             await add_member(
                 mock_session,
                 project_id=TEST_PROJECT_ID,
@@ -1104,8 +1207,6 @@ class TestAddMemberRBACUnit:
                 role_code="DEVELOPER",
                 current_user_id=TEST_USER_ID,
             )
-
-        assert exc_info.value.status_code == 403
 
     @patch("app.services.project_service.MemberRepository")
     @patch("app.services.project_service.ProjectRepository")
@@ -1120,7 +1221,7 @@ class TestAddMemberRBACUnit:
 
         mock_session = AsyncMock()
 
-        with pytest.raises(HTTPException) as exc_info:
+        with pytest.raises(NotProjectManagerException):
             await add_member(
                 mock_session,
                 project_id=TEST_PROJECT_ID,
@@ -1128,8 +1229,6 @@ class TestAddMemberRBACUnit:
                 role_code="DEVELOPER",
                 current_user_id=TEST_USER_ID,
             )
-
-        assert exc_info.value.status_code == 403
 
     @patch("app.services.project_service.MemberRepository")
     @patch("app.services.project_service.ProjectRepository")
@@ -1148,7 +1247,7 @@ class TestAddMemberRBACUnit:
 
         mock_session = AsyncMock()
 
-        with pytest.raises(HTTPException) as exc_info:
+        with pytest.raises(NotProjectManagerException):
             await add_member(
                 mock_session,
                 project_id=TEST_PROJECT_ID,
@@ -1156,8 +1255,6 @@ class TestAddMemberRBACUnit:
                 role_code="DEVELOPER",
                 current_user_id=TEST_USER_ID,
             )
-
-        assert exc_info.value.status_code == 403
 
 
 # ===================================================================

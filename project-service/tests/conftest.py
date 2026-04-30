@@ -6,9 +6,11 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-# --- Set required env vars BEFORE any app imports ---
-# app.db.session calls get_settings() at module level to create the engine.
-# These placeholders satisfy pydantic-settings validation.
+# --- Load test env vars from .env.test BEFORE any app imports ---
+from dotenv import load_dotenv
+
+load_dotenv(".env.test", override=True)
+
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from httpx import ASGITransport, AsyncClient
@@ -33,9 +35,8 @@ TEST_PUBLIC_PEM = _public_key.public_bytes(
     format=serialization.PublicFormat.SubjectPublicKeyInfo,
 ).decode()
 
-os.environ.setdefault("DATABASE_URL", "sqlite+aiosqlite:///:memory:")
-os.environ.setdefault("JWT_PUBLIC_KEY", TEST_PUBLIC_PEM)
-os.environ.setdefault("REDIS_URL", "redis://localhost:6379/9")
+# JWT_PUBLIC_KEY must be overridden at runtime since it's generated per test run
+os.environ["JWT_PUBLIC_KEY"] = TEST_PUBLIC_PEM
 
 
 # ---------------------------------------------------------------------------
@@ -104,7 +105,7 @@ class StubProject:
     key_prefix: str = "MP"
     issue_seq: int = 0
     owner_id: uuid.UUID = TEST_USER_ID
-    is_archived: bool = False
+    is_deleted: bool = False
     created_at: datetime = NOW
     updated_at: datetime = NOW
 

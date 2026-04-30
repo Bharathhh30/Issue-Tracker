@@ -1,10 +1,13 @@
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 
+from app.exceptions import ProjectServiceBaseException
 from app.redis.client import close_redis_pool, init_redis_pool
-from app.routers.projects import router as projects_router
+from app.routes.v1 import router as v1_router
 
 
 @asynccontextmanager
@@ -20,7 +23,33 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-app.include_router(projects_router, prefix="/api/v1")
+
+@app.exception_handler(ProjectServiceBaseException)
+async def service_error_handler(
+    _request: Request, exc: ProjectServiceBaseException
+) -> JSONResponse:
+    body: dict = {"error": {"message": exc.message}}
+    if exc.detail:
+        body["error"]["detail"] = exc.detail
+    return JSONResponse(status_code=exc.status_code, content=body)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error_handler(
+    _request: Request, exc: RequestValidationError
+) -> JSONResponse:
+    return JSONResponse(
+        status_code=422,
+        content={
+            "error": {
+                "message": "Invalid request data.",
+                "details": exc.errors(),
+            }
+        },
+    )
+
+
+app.include_router(v1_router, prefix="/api")
 
 
 @app.get("/health")

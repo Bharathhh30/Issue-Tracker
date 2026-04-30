@@ -1,8 +1,18 @@
 import uuid
 
-from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.exceptions import (
+    DatabaseException,
+    DatabaseIntegrityException,
+    DuplicateKeyPrefixException,
+    MemberAlreadyExistsException,
+    NotProjectManagerException,
+    ProjectAlreadyDeletedException,
+    ProjectNotFoundException,
+    ProjectRoleNotSeededException,
+    RoleNotFoundException,
+)
 from app.models.project import Project, ProjectMember
 from app.repositories.member_repo import MemberRepository
 from app.repositories.project_repo import ProjectRepository
@@ -16,10 +26,7 @@ async def _require_project_manager(
     """Raise 403 if user is not a PROJECT_MANAGER of the given project."""
     member = await member_repo.get_member(project_id, user_id)
     if not member or member.role.code != "PROJECT_MANAGER":
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Only project managers can perform this action.",
-        )
+        raise NotProjectManagerException()
 
 
 async def create_project(
@@ -34,32 +41,39 @@ async def create_project(
 
     existing = await project_repo.get_by_key_prefix(key_prefix)
     if existing:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=f"Key prefix '{key_prefix}' is already in use.",
-        )
+        raise DuplicateKeyPrefixException(key_prefix)
 
-    project = await project_repo.create(
-        name=name,
-        description=description,
-        key_prefix=key_prefix,
-        owner_id=owner_id,
-    )
+    try:
+        project = await project_repo.create(
+            name=name,
+            description=description,
+            key_prefix=key_prefix,
+            owner_id=owner_id,
+        )
+    except DatabaseIntegrityException:
+        # Race condition: another request inserted the same key_prefix between
+        # our check and our insert.
+        raise DuplicateKeyPrefixException(key_prefix)
 
     role = await member_repo.get_role_by_code("PROJECT_MANAGER")
     if not role:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="PROJECT_MANAGER role not found. Run migrations.",
+        raise ProjectRoleNotSeededException()
+
+    try:
+        await member_repo.create_member(
+            project_id=project.id,
+            user_id=owner_id,
+            role_id=role.id,
         )
+    except DatabaseIntegrityException as e:
+        raise MemberAlreadyExistsException(str(owner_id)) from e
 
-    await member_repo.create_member(
-        project_id=project.id,
-        user_id=owner_id,
-        role_id=role.id,
-    )
+    try:
+        await session.commit()
+    except Exception as e:
+        await session.rollback()
+        raise DatabaseException(detail=f"Commit failed: {e}") from e
 
-    await session.commit()
     await session.refresh(project)
     return project
 
@@ -70,6 +84,28 @@ async def list_user_projects(
 ) -> list[Project]:
     project_repo = ProjectRepository(session)
     return await project_repo.get_by_user(user_id)
+
+
+async def get_project(
+    session: AsyncSession,
+    project_id: uuid.UUID,
+    user_id: uuid.UUID,
+) -> Project:
+    project_repo = ProjectRepository(session)
+    member_repo = MemberRepository(session)
+
+    project = await project_repo.get_by_id(project_id)
+    if not project:
+        raise ProjectNotFoundException(str(project_id))
+
+    if project.is_deleted:
+        raise ProjectNotFoundException(str(project_id))
+
+    is_member = await member_repo.is_member(project_id, user_id)
+    if not is_member:
+        raise ProjectNotFoundException(str(project_id))
+
+    return project
 
 
 async def update_project(
@@ -86,18 +122,51 @@ async def update_project(
 
     project = await project_repo.get_by_id(project_id)
     if not project:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Project not found.",
-        )
+        raise ProjectNotFoundException(str(project_id))
 
     await _require_project_manager(member_repo, project_id, user_id)
 
     desc_value = _UNSET if description is ... else description
-    project = await project_repo.update(project, name=name, description=desc_value)
-    await session.commit()
+
+    try:
+        project = await project_repo.update(project, name=name, description=desc_value)
+    except DatabaseIntegrityException as e:
+        raise DatabaseIntegrityException(detail=f"Update violates constraint: {e.detail}") from e
+
+    try:
+        await session.commit()
+    except Exception as e:
+        await session.rollback()
+        raise DatabaseException(detail=f"Commit failed: {e}") from e
+
     await session.refresh(project)
     return project
+
+
+async def delete_project(
+    session: AsyncSession,
+    project_id: uuid.UUID,
+    user_id: uuid.UUID,
+) -> None:
+    project_repo = ProjectRepository(session)
+    member_repo = MemberRepository(session)
+
+    project = await project_repo.get_by_id(project_id)
+    if not project:
+        raise ProjectNotFoundException(str(project_id))
+
+    await _require_project_manager(member_repo, project_id, user_id)
+
+    if project.is_deleted:
+        raise ProjectAlreadyDeletedException(str(project_id))
+
+    await project_repo.soft_delete(project)
+
+    try:
+        await session.commit()
+    except Exception as e:
+        await session.rollback()
+        raise DatabaseException(detail=f"Commit failed: {e}") from e
 
 
 async def add_member(
@@ -112,34 +181,33 @@ async def add_member(
 
     project = await project_repo.get_by_id(project_id)
     if not project:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Project not found.",
-        )
+        raise ProjectNotFoundException(str(project_id))
 
     await _require_project_manager(member_repo, project_id, current_user_id)
 
     existing = await member_repo.get_member(project_id, user_id)
     if existing:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="User is already a member of this project.",
-        )
+        raise MemberAlreadyExistsException(str(user_id))
 
     role = await member_repo.get_role_by_code(role_code, project_id=project_id)
     if not role:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Role '{role_code}' does not exist for this project. "
-            "Create the role for this project first.",
+        raise RoleNotFoundException(role_code)
+
+    try:
+        member = await member_repo.create_member(
+            project_id=project_id,
+            user_id=user_id,
+            role_id=role.id,
         )
+    except DatabaseIntegrityException:
+        # Race condition: member was added between our check and insert.
+        raise MemberAlreadyExistsException(str(user_id))
 
-    member = await member_repo.create_member(
-        project_id=project_id,
-        user_id=user_id,
-        role_id=role.id,
-    )
+    try:
+        await session.commit()
+    except Exception as e:
+        await session.rollback()
+        raise DatabaseException(detail=f"Commit failed: {e}") from e
 
-    await session.commit()
     await session.refresh(member, attribute_names=["role"])
     return member
