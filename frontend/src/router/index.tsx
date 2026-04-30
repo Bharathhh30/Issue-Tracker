@@ -1,11 +1,13 @@
 import AppLayout from "@/components/layout/AppLayout";
 import ForgotPasswordPage from "@/pages/auth/ForgotPasswordPage";
 import LoginPage from "@/pages/auth/LoginPage";
+import MfaChallengePage from "@/pages/auth/MfaChallengePage";
 import RegisterPage from "@/pages/auth/RegisterPage";
 import ResetPasswordPage from "@/pages/auth/ResetPasswordPage";
 import HomePage from "@/pages/projects/HomePage";
 import ProjectDetailPage from "@/pages/projects/ProjectDetailPage";
-import { createBrowserRouter } from "react-router-dom";
+import SecuritySettingsPage from "@/pages/settings/SecuritySettingsPage";
+import { Navigate, createBrowserRouter } from "react-router-dom";
 
 export const router = createBrowserRouter([
   // ── Root redirect to login ──
@@ -21,6 +23,7 @@ export const router = createBrowserRouter([
         children: [
           { index: true, element: <HomePage /> },
           { path: "projects/:projectId", element: <ProjectDetailPage /> },
+          { path: "settings/security", element: <SecuritySettingsPage /> },
         ],
       },
     ],
@@ -31,6 +34,7 @@ export const router = createBrowserRouter([
   { path: "/register", element: <RegisterPage /> },
   { path: "/forgot-password", element: <ForgotPasswordPage /> },
   { path: "/reset-password", element: <ResetPasswordPage /> },
+  { path: "/mfa-challenge", element: <MfaChallengePage /> },
 
   // ── 404 ──
   {
