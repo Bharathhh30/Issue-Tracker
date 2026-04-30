@@ -1,9 +1,9 @@
-import { useAuthStore } from "@/store/authStore";
-import { Navigate, Outlet } from "react-router-dom";
+import { useAuth } from "@/hooks/useAuth";
+import { Navigate, Outlet, useLocation } from "react-router-dom";
 
 const AuthGuard = () => {
-  const accessToken = useAuthStore((s) => s.accessToken);
-  const isInitialized = useAuthStore((s) => s.isInitialized);
+  const { isAuthenticated, isInitialized } = useAuth();
+  const location = useLocation();
 
   // Wait for silent refresh to complete before deciding
   if (!isInitialized) {
@@ -14,8 +14,8 @@ const AuthGuard = () => {
     );
   }
 
-  if (!accessToken) {
-    return <Navigate to="/login" replace />;
+  if (!isAuthenticated) {
+    return <Navigate to="/login" state={{ from: location.pathname }} replace />;
   }
 
   return <Outlet />;

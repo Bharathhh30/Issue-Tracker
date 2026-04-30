@@ -48,8 +48,8 @@ class User(Base):
         default="USER",
     )
     mfa_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
-    # mfa_secret stored only when MFA is enabled (Sprint 2)
-    mfa_secret: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # mfa_secret stored only when MFA is enabled — VARCHAR(255) to hold Fernet-encrypted value
+    mfa_secret: Mapped[str | None] = mapped_column(String(255), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         TIMESTAMP(timezone=True), server_default=func.now()
     )

@@ -28,6 +28,8 @@ class Settings(BaseSettings):
     SERVICE_NAME: str = "auth-service"
     SERVICE_PORT: int = 8001
     CORS_ORIGINS: str = "http://localhost:3000,http://localhost:5173"
+    # Fernet key for encrypting mfa_secret at rest — generate with: Fernet.generate_key().decode()
+    MFA_ENCRYPTION_KEY: str = ""
 
     @property
     def cors_origins_list(self) -> list[str]:

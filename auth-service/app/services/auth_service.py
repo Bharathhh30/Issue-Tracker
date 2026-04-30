@@ -93,7 +93,7 @@ async def login(
     data: LoginRequest,
     session: AsyncSession,
     redis: object,
-) -> tuple[str, str, object]:
+) -> tuple[str | None, str | None, object, str | None]:
     """Authenticate with email and password and issue a token pair.
 
     Uses the same error message for a missing user and a wrong password to
@@ -105,8 +105,10 @@ async def login(
         redis: Active Redis client.
 
     Returns:
-        A tuple of (access_token, raw_refresh_token, user). The router sets
-        the refresh token as an httpOnly Secure cookie.
+        A 4-tuple of (access_token, raw_refresh_token, user, mfa_session_token).
+        When MFA is enabled, access_token and raw_refresh_token are None and
+        mfa_session_token is a compound "{user_id}:{token}" string (HTTP 202).
+        When MFA is disabled, mfa_session_token is None (HTTP 200).
 
     Raises:
         401 Unauthorized — credentials invalid or account deactivated.
@@ -133,6 +135,15 @@ async def login(
             detail="Account is deactivated.",
         )
 
+    # MFA check — if enabled, issue a short-lived session instead of JWT
+    if user.mfa_enabled:
+        from app.services.mfa_service import create_mfa_session
+
+        raw_session_token = await create_mfa_session(user.id, redis)
+        # Compound token: "{user_id}:{token}" — parsed by /auth/mfa/challenge
+        compound_token = f"{user.id}:{raw_session_token}"
+        return None, None, user, compound_token
+
     access_token = issue_access_token(
         user_id=str(user.id),
         email=user.email,
@@ -140,7 +151,7 @@ async def login(
     )
     raw_refresh_token = await create_refresh_token(user.id, session, redis)
 
-    return access_token, raw_refresh_token, user
+    return access_token, raw_refresh_token, user, None
 
 
 async def logout(

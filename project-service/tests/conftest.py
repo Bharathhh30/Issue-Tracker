@@ -1,4 +1,16 @@
+import os
+import uuid
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from unittest.mock import AsyncMock
+
 import pytest
+
+# --- Set required env vars BEFORE any app imports ---
+# app.db.session calls get_settings() at module level to create the engine.
+# These placeholders satisfy pydantic-settings validation.
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
 from httpx import ASGITransport, AsyncClient
 from jose import jwt
 
@@ -6,18 +18,6 @@ from app.config import Settings, get_settings
 from app.db.session import get_db
 from app.dependencies.auth import CurrentUser, get_current_user
 from app.main import app
-
-import os
-import uuid
-from datetime import datetime, timezone
-from dataclasses import dataclass
-from unittest.mock import AsyncMock
-
-# --- Set required env vars BEFORE any app imports ---
-# app.db.session calls get_settings() at module level to create the engine.
-# These placeholders satisfy pydantic-settings validation.
-from cryptography.hazmat.primitives import serialization
-from cryptography.hazmat.primitives.asymmetric import rsa
 
 _private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 _public_key = _private_key.public_key()
@@ -47,7 +47,7 @@ TEST_ROLE_ID = uuid.UUID("cccccccc-cccc-cccc-cccc-cccccccccccc")
 TEST_MEMBER_ID = uuid.UUID("dddddddd-dddd-dddd-dddd-dddddddddddd")
 OTHER_USER_ID = uuid.UUID("eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee")
 
-NOW = datetime(2025, 6, 1, 12, 0, 0, tzinfo=timezone.utc)
+NOW = datetime(2025, 6, 1, 12, 0, 0, tzinfo=UTC)
 
 
 # ---------------------------------------------------------------------------
@@ -73,14 +73,12 @@ def make_token():
 
     def _make(
         user_id: uuid.UUID = TEST_USER_ID,
-        role: str = "USER",
         expire_seconds: int = 900,
     ) -> str:
         payload = {
-            "user_id": str(user_id),
-            "role": role,
-            "iat": datetime.now(tz=timezone.utc),
-            "exp": datetime(2099, 1, 1, tzinfo=timezone.utc),
+            "sub": str(user_id),
+            "iat": datetime.now(tz=UTC),
+            "exp": datetime(2099, 1, 1, tzinfo=UTC),
         }
         return jwt.encode(payload, TEST_PRIVATE_PEM, algorithm="RS256")
 
@@ -137,7 +135,6 @@ async def client():
     app.dependency_overrides[get_db] = lambda: mock_session
     app.dependency_overrides[get_current_user] = lambda: CurrentUser(
         id=TEST_USER_ID,
-        role="USER",
     )
 
     async with AsyncClient(

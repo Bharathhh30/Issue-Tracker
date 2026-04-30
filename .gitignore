@@ -1,3 +1,6 @@
+# Local dev context — never pushed to remote
+context/
+
 # VS Code agents config
 .vscode/agents/
 

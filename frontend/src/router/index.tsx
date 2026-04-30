@@ -8,6 +8,9 @@ import ProjectDetailPage from "@/pages/projects/ProjectDetailPage";
 import { createBrowserRouter } from "react-router-dom";
 
 export const router = createBrowserRouter([
+  // ── Root redirect to login ──
+  { path: "/", element: <Navigate to="/login" replace /> },
+
   // ── Protected routes ──
   {
     path: "/",

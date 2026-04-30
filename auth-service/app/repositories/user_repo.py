@@ -123,3 +123,23 @@ class UserRepository:
         await self.session.flush()
         await self.session.refresh(user)
         return user
+
+    async def update_mfa_fields(
+        self,
+        user_id: uuid.UUID,
+        *,
+        mfa_secret: str | None,
+        mfa_enabled: bool,
+    ) -> None:
+        """Persist MFA secret (encrypted) and enabled flag for a user.
+
+        Args:
+            user_id: UUID of the user to update.
+            mfa_secret: Fernet-encrypted Base32 secret, or None when disabling.
+            mfa_enabled: Whether MFA is now active for this user.
+        """
+        user = await self.get_by_id(user_id)
+        if user is None:
+            return
+        user.mfa_secret = mfa_secret
+        user.mfa_enabled = mfa_enabled
