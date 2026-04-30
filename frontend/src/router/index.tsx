@@ -4,7 +4,7 @@ import LoginPage from "@/pages/auth/LoginPage";
 import RegisterPage from "@/pages/auth/RegisterPage";
 import ResetPasswordPage from "@/pages/auth/ResetPasswordPage";
 import AuthGuard from "@/router/AuthGuard";
-import { createBrowserRouter } from "react-router-dom";
+import { Navigate, createBrowserRouter } from "react-router-dom";
 
 const DashboardPage = () => {
   const { logout } = useLogout();
@@ -26,9 +26,12 @@ const DashboardPage = () => {
 };
 
 export const router = createBrowserRouter([
+  // ── Root redirect to login ──
+  { path: "/", element: <Navigate to="/login" replace /> },
+
   // ── Protected routes ──
   {
-    path: "/",
+    path: "/dashboard",
     element: <AuthGuard />,
     children: [
       {

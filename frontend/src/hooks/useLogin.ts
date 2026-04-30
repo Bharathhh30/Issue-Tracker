@@ -22,7 +22,7 @@ export const useLogin = () => {
     try {
       const response = await authService.login(payload);
       setAccessToken(response.access_token);
-      navigate("/");
+      navigate("/dashboard");
     } catch (err) {
       const status = getApiStatus(err);
       const message = getApiError(err, "Login failed. Please try again.");
