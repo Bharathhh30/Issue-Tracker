@@ -1,5 +1,7 @@
 import { useLogin } from "@/hooks/useLogin";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Eye, EyeOff } from "lucide-react";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { Link } from "react-router-dom";
 import { z } from "zod";
@@ -13,6 +15,7 @@ type LoginFormValues = z.infer<typeof loginSchema>;
 
 const LoginForm = () => {
   const { login, isLoading, error, fieldErrors } = useLogin();
+  const [showPassword, setShowPassword] = useState(false);
 
   const {
     register,
@@ -71,14 +74,24 @@ const LoginForm = () => {
             Forgot password?
           </Link>
         </div>
-        <input
-          id="password"
-          {...register("password")}
-          type="password"
-          placeholder="Enter your password"
-          className={inputClasses}
-          disabled={isLoading}
-        />
+        <div className="relative">
+          <input
+            id="password"
+            {...register("password")}
+            type={showPassword ? "text" : "password"}
+            placeholder="Enter your password"
+            className={inputClasses}
+            disabled={isLoading}
+          />
+          <button
+            type="button"
+            onClick={() => setShowPassword(!showPassword)}
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-200"
+            tabIndex={-1}
+          >
+            {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+          </button>
+        </div>
         {(errors.password || fieldErrors.password) && (
           <p className="text-xs text-red-500">{errors.password?.message ?? fieldErrors.password}</p>
         )}

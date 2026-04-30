@@ -5,6 +5,7 @@ export interface User {
   display_name: string | null;
   role_code: string;
   role_label: string;
+  mfa_enabled: boolean;
 }
 
 export interface LoginPayload {
@@ -33,4 +34,10 @@ export interface AuthResponse {
   token_type: string;
   expires_in: number;
   user?: User;
+}
+
+export interface MfaRequiredResponse {
+  mfa_required: boolean;
+  mfa_session_token: string;
+  expires_in: number;
 }
