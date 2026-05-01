@@ -125,4 +125,3 @@ class IssueListItem(BaseModel):
         if isinstance(v[0], str):
             return v
         return [item.tag for item in v]
-

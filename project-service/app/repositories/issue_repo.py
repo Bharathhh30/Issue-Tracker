@@ -51,7 +51,9 @@ class IssueRepository:
                     self.session.add(issue_tag)
                 await self.session.flush()
 
-            await self.session.refresh(issue, attribute_names=["status", "priority", "tags"])
+            await self.session.refresh(
+                issue, attribute_names=["status", "priority", "tags"]
+            )
             return issue
         except IntegrityError as e:
             await self.session.rollback()

@@ -92,7 +92,7 @@ class TestIssueRepoCreate:
         # Patch Issue constructor
         with patch("app.repositories.issue_repo.Issue", return_value=stub_issue):
             session.refresh = AsyncMock()
-            result = await repo.create(
+            await repo.create(
                 project_id=TEST_UUID_2,
                 title="Test",
                 description=None,
@@ -376,7 +376,7 @@ class TestMemberRepoCreateMember:
         with patch(
             "app.repositories.member_repo.ProjectMember", return_value=MagicMock()
         ):
-            result = await repo.create_member(
+            await repo.create_member(
                 project_id=TEST_UUID_2,
                 user_id=TEST_UUID,
                 role_id=TEST_UUID_3,
@@ -516,8 +516,8 @@ class TestProjectRepoCreate:
 
         with patch(
             "app.repositories.project_repo.Project", return_value=MagicMock()
-        ) as MockProject:
-            result = await repo.create(
+        ):
+            await repo.create(
                 name="Test", description=None, key_prefix="TP", owner_id=TEST_UUID
             )
 
@@ -530,9 +530,7 @@ class TestProjectRepoCreate:
         session.flush = AsyncMock(side_effect=_make_integrity_error())
         repo = ProjectRepository(session)
 
-        with patch(
-            "app.repositories.project_repo.Project", return_value=MagicMock()
-        ):
+        with patch("app.repositories.project_repo.Project", return_value=MagicMock()):
             with pytest.raises(DatabaseIntegrityException):
                 await repo.create(
                     name="Test", description=None, key_prefix="TP", owner_id=TEST_UUID
@@ -544,9 +542,7 @@ class TestProjectRepoCreate:
         session.flush = AsyncMock(side_effect=_make_operational_error())
         repo = ProjectRepository(session)
 
-        with patch(
-            "app.repositories.project_repo.Project", return_value=MagicMock()
-        ):
+        with patch("app.repositories.project_repo.Project", return_value=MagicMock()):
             with pytest.raises(DatabaseConnectionException):
                 await repo.create(
                     name="Test", description=None, key_prefix="TP", owner_id=TEST_UUID
@@ -558,9 +554,7 @@ class TestProjectRepoCreate:
         session.flush = AsyncMock(side_effect=_make_sqlalchemy_error())
         repo = ProjectRepository(session)
 
-        with patch(
-            "app.repositories.project_repo.Project", return_value=MagicMock()
-        ):
+        with patch("app.repositories.project_repo.Project", return_value=MagicMock()):
             with pytest.raises(DatabaseException):
                 await repo.create(
                     name="Test", description=None, key_prefix="TP", owner_id=TEST_UUID
@@ -644,7 +638,7 @@ class TestProjectRepoUpdate:
         project = MagicMock()
         repo = ProjectRepository(session)
 
-        result = await repo.update(project, name="New Name")
+        await repo.update(project, name="New Name")
         assert project.name == "New Name"
         session.flush.assert_awaited_once()
 
@@ -653,7 +647,7 @@ class TestProjectRepoUpdate:
         project = MagicMock()
         repo = ProjectRepository(session)
 
-        result = await repo.update(project, description="New desc")
+        await repo.update(project, description="New desc")
         assert project.description == "New desc"
 
     async def test_update_description_to_none(self):
@@ -661,7 +655,7 @@ class TestProjectRepoUpdate:
         project = MagicMock()
         repo = ProjectRepository(session)
 
-        result = await repo.update(project, description=None)
+        await repo.update(project, description=None)
         assert project.description is None
 
     async def test_update_no_changes(self):
@@ -672,7 +666,7 @@ class TestProjectRepoUpdate:
         repo = ProjectRepository(session)
 
         # name=None means don't change, description=_UNSET means don't change
-        result = await repo.update(project, name=None)
+        await repo.update(project, name=None)
         # name should not have been touched
         assert project.name == "Original"
 
@@ -713,7 +707,7 @@ class TestProjectRepoSoftDelete:
         project = MagicMock()
         repo = ProjectRepository(session)
 
-        result = await repo.soft_delete(project)
+        await repo.soft_delete(project)
         assert project.is_deleted is True
         session.flush.assert_awaited_once()
 

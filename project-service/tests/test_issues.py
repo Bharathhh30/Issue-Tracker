@@ -85,9 +85,7 @@ class StubIssue:
 
 
 class TestCreateIssue:
-    @patch(
-        "app.routes.v1.issues.issue_service.create_issue", new_callable=AsyncMock
-    )
+    @patch("app.routes.v1.issues.issue_service.create_issue", new_callable=AsyncMock)
     async def test_create_issue_success(self, mock_create, client):
         mock_create.return_value = StubIssue()
 
@@ -115,9 +113,7 @@ class TestCreateIssue:
         assert data["reporter_id"] == str(TEST_USER_ID)
         mock_create.assert_awaited_once()
 
-    @patch(
-        "app.routes.v1.issues.issue_service.create_issue", new_callable=AsyncMock
-    )
+    @patch("app.routes.v1.issues.issue_service.create_issue", new_callable=AsyncMock)
     async def test_create_issue_with_all_fields(self, mock_create, client):
         stub = StubIssue(
             assignee_id=TEST_USER_ID,
@@ -148,9 +144,7 @@ class TestCreateIssue:
         assert data["story_points"] == 5
         assert data["tags"] == ["backend", "urgent"]
 
-    @patch(
-        "app.routes.v1.issues.issue_service.create_issue", new_callable=AsyncMock
-    )
+    @patch("app.routes.v1.issues.issue_service.create_issue", new_callable=AsyncMock)
     async def test_create_issue_defaults_status_and_priority(self, mock_create, client):
         mock_create.return_value = StubIssue()
 
@@ -168,9 +162,7 @@ class TestCreateIssue:
         assert call_kwargs.kwargs["status_code"] == "TODO"
         assert call_kwargs.kwargs["priority_code"] == "MEDIUM"
 
-    @patch(
-        "app.routes.v1.issues.issue_service.create_issue", new_callable=AsyncMock
-    )
+    @patch("app.routes.v1.issues.issue_service.create_issue", new_callable=AsyncMock)
     async def test_create_issue_project_not_found(self, mock_create, client):
         mock_create.side_effect = ProjectNotFoundException(str(TEST_PROJECT_ID))
 
@@ -186,9 +178,7 @@ class TestCreateIssue:
         error = resp.json()["error"]
         assert "not found" in error["message"].lower()
 
-    @patch(
-        "app.routes.v1.issues.issue_service.create_issue", new_callable=AsyncMock
-    )
+    @patch("app.routes.v1.issues.issue_service.create_issue", new_callable=AsyncMock)
     async def test_create_issue_insufficient_permission(self, mock_create, client):
         mock_create.side_effect = InsufficientPermissionException(action="create_issue")
 
@@ -204,9 +194,7 @@ class TestCreateIssue:
         error = resp.json()["error"]
         assert "permission" in error["message"].lower()
 
-    @patch(
-        "app.routes.v1.issues.issue_service.create_issue", new_callable=AsyncMock
-    )
+    @patch("app.routes.v1.issues.issue_service.create_issue", new_callable=AsyncMock)
     async def test_create_issue_invalid_status_code(self, mock_create, client):
         mock_create.side_effect = InvalidStatusCodeException("INVALID")
 
@@ -224,9 +212,7 @@ class TestCreateIssue:
         assert "status" in error["message"].lower()
         assert error["detail"] == "status_code=INVALID"
 
-    @patch(
-        "app.routes.v1.issues.issue_service.create_issue", new_callable=AsyncMock
-    )
+    @patch("app.routes.v1.issues.issue_service.create_issue", new_callable=AsyncMock)
     async def test_create_issue_invalid_priority_code(self, mock_create, client):
         mock_create.side_effect = InvalidPriorityCodeException("INVALID")
 
@@ -328,9 +314,7 @@ class TestCreateIssue:
 
 
 class TestGetIssue:
-    @patch(
-        "app.routes.v1.issues.issue_service.get_issue_by_id", new_callable=AsyncMock
-    )
+    @patch("app.routes.v1.issues.issue_service.get_issue_by_id", new_callable=AsyncMock)
     async def test_get_issue_success(self, mock_get, client):
         mock_get.return_value = StubIssue()
 
@@ -348,9 +332,7 @@ class TestGetIssue:
         assert data["reporter_id"] == str(TEST_USER_ID)
         mock_get.assert_awaited_once()
 
-    @patch(
-        "app.routes.v1.issues.issue_service.get_issue_by_id", new_callable=AsyncMock
-    )
+    @patch("app.routes.v1.issues.issue_service.get_issue_by_id", new_callable=AsyncMock)
     async def test_get_issue_not_found(self, mock_get, client):
         non_existent = uuid.uuid4()
         mock_get.side_effect = IssueNotFoundException(str(non_existent))
@@ -361,9 +343,7 @@ class TestGetIssue:
         error = resp.json()["error"]
         assert "not found" in error["message"].lower()
 
-    @patch(
-        "app.routes.v1.issues.issue_service.get_issue_by_id", new_callable=AsyncMock
-    )
+    @patch("app.routes.v1.issues.issue_service.get_issue_by_id", new_callable=AsyncMock)
     async def test_get_issue_not_project_member(self, mock_get, client):
         mock_get.side_effect = ProjectNotFoundException(str(TEST_PROJECT_ID))
 
@@ -375,9 +355,7 @@ class TestGetIssue:
         resp = await client.get("/api/v1/issues/not-a-uuid")
         assert resp.status_code == 422
 
-    @patch(
-        "app.routes.v1.issues.issue_service.get_issue_by_id", new_callable=AsyncMock
-    )
+    @patch("app.routes.v1.issues.issue_service.get_issue_by_id", new_callable=AsyncMock)
     async def test_get_issue_includes_tags(self, mock_get, client):
         stub = StubIssue(
             tags=[StubIssueTag(tag="frontend"), StubIssueTag(tag="p1")],
@@ -689,9 +667,7 @@ class TestIssueServiceCreateUnit:
         mock_member_repo.get_member = AsyncMock(return_value=member)
 
         mock_issue_repo = MockIssueRepo.return_value
-        mock_issue_repo.get_status_by_code = AsyncMock(
-            return_value=StubIssueStatus()
-        )
+        mock_issue_repo.get_status_by_code = AsyncMock(return_value=StubIssueStatus())
         mock_issue_repo.get_priority_by_code = AsyncMock(return_value=None)
 
         with pytest.raises(InvalidPriorityCodeException):
@@ -729,9 +705,7 @@ class TestIssueServiceCreateUnit:
         mock_member_repo.get_member = AsyncMock(return_value=member)
 
         mock_issue_repo = MockIssueRepo.return_value
-        mock_issue_repo.get_status_by_code = AsyncMock(
-            return_value=StubIssueStatus()
-        )
+        mock_issue_repo.get_status_by_code = AsyncMock(return_value=StubIssueStatus())
         mock_issue_repo.get_priority_by_code = AsyncMock(
             return_value=StubIssuePriority()
         )
@@ -859,9 +833,7 @@ class TestIssueServiceListUnit:
     @patch("app.services.issue_service.IssueRepository")
     @patch("app.services.issue_service.MemberRepository")
     @patch("app.services.issue_service.ProjectRepository")
-    async def test_list_success(
-        self, MockProjectRepo, MockMemberRepo, MockIssueRepo
-    ):
+    async def test_list_success(self, MockProjectRepo, MockMemberRepo, MockIssueRepo):
         from app.services.issue_service import list_issues_by_project
 
         mock_session = AsyncMock()
@@ -960,9 +932,7 @@ class TestIssueSchemaValidation:
         from app.schemas.issue import IssueCreate
 
         with pytest.raises(Exception):
-            IssueCreate(
-                project_id=TEST_PROJECT_ID, title="Test", story_points=7
-            )
+            IssueCreate(project_id=TEST_PROJECT_ID, title="Test", story_points=7)
 
     def test_issue_create_tags_trimmed(self):
         from app.schemas.issue import IssueCreate
@@ -997,9 +967,9 @@ class TestIssueSchemaValidation:
     def test_issue_response_extracts_tags_from_orm(self):
         from app.schemas.issue import IssueResponse
 
-        data = IssueResponse.model_validate(StubIssue(
-            tags=[StubIssueTag(tag="a"), StubIssueTag(tag="b")]
-        ))
+        data = IssueResponse.model_validate(
+            StubIssue(tags=[StubIssueTag(tag="a"), StubIssueTag(tag="b")])
+        )
         assert data.tags == ["a", "b"]
 
     def test_issue_response_empty_tags(self):

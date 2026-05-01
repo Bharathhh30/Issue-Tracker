@@ -164,4 +164,6 @@ class IssueHistory(Base):
 # Avoid circular import — use TYPE_CHECKING for forward ref
 from app.models.project import Project  # noqa: E402
 
-Project.issues = relationship("Issue", back_populates="project", cascade="all, delete-orphan")
+Project.issues = relationship(
+    "Issue", back_populates="project", cascade="all, delete-orphan"
+)
