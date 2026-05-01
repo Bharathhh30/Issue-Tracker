@@ -235,6 +235,9 @@ class TestListProjects:
 # ===================================================================
 
 
+STUB_ROLE_ID = uuid.UUID("dddddddd-dddd-dddd-dddd-dddddddddddd")
+
+
 class TestAddMember:
     @patch("app.routes.v1.projects.project_service.add_member", new_callable=AsyncMock)
     async def test_add_member_success(self, mock_add, client):
@@ -242,7 +245,7 @@ class TestAddMember:
 
         resp = await client.post(
             f"/api/v1/projects/{TEST_PROJECT_ID}/members",
-            json={"user_id": str(OTHER_USER_ID), "role_code": "DEVELOPER"},
+            json={"user_id": str(OTHER_USER_ID), "role_id": str(STUB_ROLE_ID)},
         )
 
         assert resp.status_code == 201
@@ -260,7 +263,7 @@ class TestAddMember:
 
         resp = await client.post(
             f"/api/v1/projects/{fake_id}/members",
-            json={"user_id": str(OTHER_USER_ID), "role_code": "DEVELOPER"},
+            json={"user_id": str(OTHER_USER_ID), "role_id": str(STUB_ROLE_ID)},
         )
 
         assert resp.status_code == 404
@@ -274,7 +277,7 @@ class TestAddMember:
 
         resp = await client.post(
             f"/api/v1/projects/{TEST_PROJECT_ID}/members",
-            json={"user_id": str(OTHER_USER_ID), "role_code": "DEVELOPER"},
+            json={"user_id": str(OTHER_USER_ID), "role_id": str(STUB_ROLE_ID)},
         )
 
         assert resp.status_code == 409
@@ -283,11 +286,11 @@ class TestAddMember:
 
     @patch("app.routes.v1.projects.project_service.add_member", new_callable=AsyncMock)
     async def test_add_member_role_not_found(self, mock_add, client):
-        mock_add.side_effect = RoleNotFoundException("BADCODE")
+        mock_add.side_effect = RoleNotFoundException(str(STUB_ROLE_ID))
 
         resp = await client.post(
             f"/api/v1/projects/{TEST_PROJECT_ID}/members",
-            json={"user_id": str(OTHER_USER_ID), "role_code": "BADCODE"},
+            json={"user_id": str(OTHER_USER_ID), "role_id": str(STUB_ROLE_ID)},
         )
 
         assert resp.status_code == 400
@@ -297,35 +300,35 @@ class TestAddMember:
     async def test_add_member_invalid_user_id(self, client):
         resp = await client.post(
             f"/api/v1/projects/{TEST_PROJECT_ID}/members",
-            json={"user_id": "not-a-uuid", "role_code": "DEVELOPER"},
+            json={"user_id": "not-a-uuid", "role_id": str(STUB_ROLE_ID)},
         )
         assert resp.status_code == 422
 
-    async def test_add_member_missing_role_code(self, client):
+    async def test_add_member_missing_role_id(self, client):
         resp = await client.post(
             f"/api/v1/projects/{TEST_PROJECT_ID}/members",
             json={"user_id": str(OTHER_USER_ID)},
         )
         assert resp.status_code == 422
 
-    async def test_add_member_empty_role_code(self, client):
+    async def test_add_member_invalid_role_id(self, client):
         resp = await client.post(
             f"/api/v1/projects/{TEST_PROJECT_ID}/members",
-            json={"user_id": str(OTHER_USER_ID), "role_code": ""},
+            json={"user_id": str(OTHER_USER_ID), "role_id": "not-a-uuid"},
         )
         assert resp.status_code == 422
 
     async def test_add_member_invalid_project_id(self, client):
         resp = await client.post(
             "/api/v1/projects/not-a-uuid/members",
-            json={"user_id": str(OTHER_USER_ID), "role_code": "DEVELOPER"},
+            json={"user_id": str(OTHER_USER_ID), "role_id": str(STUB_ROLE_ID)},
         )
         assert resp.status_code == 422
 
     async def test_add_member_no_auth(self, unauthed_client):
         resp = await unauthed_client.post(
             f"/api/v1/projects/{TEST_PROJECT_ID}/members",
-            json={"user_id": str(OTHER_USER_ID), "role_code": "DEVELOPER"},
+            json={"user_id": str(OTHER_USER_ID), "role_id": str(STUB_ROLE_ID)},
         )
         assert resp.status_code in (401, 403)
 
@@ -670,7 +673,7 @@ class TestProjectServiceUnit:
                 None,  # check target user not already a member
             ]
         )
-        member_repo.get_role_by_code = AsyncMock(return_value=StubProjectRole())
+        member_repo.get_role_by_id = AsyncMock(return_value=StubProjectRole())
         member_repo.create_member = AsyncMock(return_value=StubProjectMember())
 
         mock_session = AsyncMock()
@@ -681,7 +684,7 @@ class TestProjectServiceUnit:
             mock_session,
             project_id=TEST_PROJECT_ID,
             user_id=OTHER_USER_ID,
-            role_code="DEVELOPER",
+            role_id=uuid.uuid4(),
             current_user_id=TEST_USER_ID,
         )
 
@@ -703,7 +706,7 @@ class TestProjectServiceUnit:
                 mock_session,
                 project_id=uuid.uuid4(),
                 user_id=OTHER_USER_ID,
-                role_code="DEVELOPER",
+                role_id=uuid.uuid4(),
                 current_user_id=TEST_USER_ID,
             )
 
@@ -734,7 +737,7 @@ class TestProjectServiceUnit:
                 mock_session,
                 project_id=TEST_PROJECT_ID,
                 user_id=OTHER_USER_ID,
-                role_code="DEVELOPER",
+                role_id=uuid.uuid4(),
                 current_user_id=TEST_USER_ID,
             )
 
@@ -757,7 +760,7 @@ class TestProjectServiceUnit:
                 None,  # target user not already a member
             ]
         )
-        member_repo.get_role_by_code = AsyncMock(return_value=None)
+        member_repo.get_role_by_id = AsyncMock(return_value=None)
 
         mock_session = AsyncMock()
 
@@ -766,7 +769,7 @@ class TestProjectServiceUnit:
                 mock_session,
                 project_id=TEST_PROJECT_ID,
                 user_id=OTHER_USER_ID,
-                role_code="BADCODE",
+                role_id=uuid.uuid4(),
                 current_user_id=TEST_USER_ID,
             )
 
@@ -844,27 +847,20 @@ class TestSchemaValidation:
     def test_add_member_request_valid(self):
         from app.schemas.project import AddMemberRequest
 
+        role_id = uuid.uuid4()
         req = AddMemberRequest(
             user_id=uuid.uuid4(),
-            role_code="DEVELOPER",
+            role_id=role_id,
         )
-        assert req.role_code == "DEVELOPER"
+        assert req.role_id == role_id
 
-    def test_add_member_request_empty_role_code(self):
+    def test_add_member_request_invalid_role_id(self):
         from pydantic import ValidationError
 
         from app.schemas.project import AddMemberRequest
 
         with pytest.raises(ValidationError):
-            AddMemberRequest(user_id=uuid.uuid4(), role_code="")
-
-    def test_add_member_request_role_code_too_long(self):
-        from pydantic import ValidationError
-
-        from app.schemas.project import AddMemberRequest
-
-        with pytest.raises(ValidationError):
-            AddMemberRequest(user_id=uuid.uuid4(), role_code="A" * 51)
+            AddMemberRequest(user_id=uuid.uuid4(), role_id="not-a-uuid")
 
     def test_project_response_from_attributes(self):
         from app.schemas.project import ProjectResponse
@@ -1200,7 +1196,7 @@ class TestAddMemberRBACUnit:
                 mock_session,
                 project_id=TEST_PROJECT_ID,
                 user_id=OTHER_USER_ID,
-                role_code="DEVELOPER",
+                role_id=uuid.uuid4(),
                 current_user_id=TEST_USER_ID,
             )
 
@@ -1222,7 +1218,7 @@ class TestAddMemberRBACUnit:
                 mock_session,
                 project_id=TEST_PROJECT_ID,
                 user_id=OTHER_USER_ID,
-                role_code="DEVELOPER",
+                role_id=uuid.uuid4(),
                 current_user_id=TEST_USER_ID,
             )
 
@@ -1248,7 +1244,7 @@ class TestAddMemberRBACUnit:
                 mock_session,
                 project_id=TEST_PROJECT_ID,
                 user_id=OTHER_USER_ID,
-                role_code="DEVELOPER",
+                role_id=uuid.uuid4(),
                 current_user_id=TEST_USER_ID,
             )
 

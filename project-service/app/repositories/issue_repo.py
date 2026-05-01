@@ -12,7 +12,7 @@ from app.exceptions import (
     DatabaseException,
     DatabaseIntegrityException,
 )
-from app.models.issue import Issue, IssuePriority, IssueStatus, IssueTag
+from app.models.issue import Issue, IssueTag
 
 _UNSET: Any = object()  # sentinel to distinguish "not provided" from None
 
@@ -99,28 +99,6 @@ class IssueRepository:
                 .order_by(Issue.created_at.desc()),
             )
             return list(result.scalars().all())
-        except OperationalError as e:
-            raise DatabaseConnectionException(detail=str(e.orig)) from e
-        except SQLAlchemyError as e:
-            raise DatabaseException(detail=str(e)) from e
-
-    async def get_status_by_code(self, code: str) -> IssueStatus | None:
-        try:
-            result = await self.session.execute(
-                select(IssueStatus).where(IssueStatus.code == code)
-            )
-            return result.scalar_one_or_none()
-        except OperationalError as e:
-            raise DatabaseConnectionException(detail=str(e.orig)) from e
-        except SQLAlchemyError as e:
-            raise DatabaseException(detail=str(e)) from e
-
-    async def get_priority_by_code(self, code: str) -> IssuePriority | None:
-        try:
-            result = await self.session.execute(
-                select(IssuePriority).where(IssuePriority.code == code)
-            )
-            return result.scalar_one_or_none()
         except OperationalError as e:
             raise DatabaseConnectionException(detail=str(e.orig)) from e
         except SQLAlchemyError as e:

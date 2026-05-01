@@ -133,16 +133,16 @@ class MemberAlreadyExistsException(ProjectServiceBaseException):
 
 
 class RoleNotFoundException(ProjectServiceBaseException):
-    """Raised when the specified role_code does not exist for the given project.
+    """Raised when the specified role does not exist for the given project.
 
     Args:
-        role_code (str | None): The role code that was not found.
+        role_id (str | None): The role ID that was not found.
     """
 
     status_code = 400
 
-    def __init__(self, role_code: str | None = None) -> None:
-        detail = f"role_code={role_code}" if role_code else None
+    def __init__(self, role_id: str | None = None) -> None:
+        detail = f"role_id={role_id}" if role_id else None
         super().__init__(
             message="Role does not exist for this project. Create the role first.",
             detail=detail,

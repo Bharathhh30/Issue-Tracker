@@ -175,7 +175,7 @@ async def add_member(
     session: AsyncSession,
     project_id: uuid.UUID,
     user_id: uuid.UUID,
-    role_code: str,
+    role_id: uuid.UUID,
     current_user_id: uuid.UUID,
 ) -> ProjectMember:
     project_repo = ProjectRepository(session)
@@ -191,15 +191,15 @@ async def add_member(
     if existing:
         raise MemberAlreadyExistsException(str(user_id))
 
-    role = await member_repo.get_role_by_code(role_code, project_id=project_id)
+    role = await member_repo.get_role_by_id(role_id, project_id=project_id)
     if not role:
-        raise RoleNotFoundException(role_code)
+        raise RoleNotFoundException(str(role_id))
 
     try:
         member = await member_repo.create_member(
             project_id=project_id,
             user_id=user_id,
-            role_id=role.id,
+            role_id=role_id,
         )
     except DatabaseIntegrityException:
         # Race condition: member was added between our check and insert.

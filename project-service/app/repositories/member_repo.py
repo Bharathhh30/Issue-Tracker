@@ -35,6 +35,25 @@ class MemberRepository:
         except SQLAlchemyError as e:
             raise DatabaseException(detail=str(e)) from e
 
+    async def get_role_by_id(
+        self,
+        role_id: uuid.UUID,
+        project_id: uuid.UUID | None = None,
+    ) -> ProjectRole | None:
+        try:
+            stmt = select(ProjectRole).where(ProjectRole.id == role_id)
+            if project_id is not None:
+                stmt = stmt.where(
+                    (ProjectRole.project_id == project_id)
+                    | (ProjectRole.project_id.is_(None))
+                )
+            result = await self.session.execute(stmt)
+            return result.scalar_one_or_none()
+        except OperationalError as e:
+            raise DatabaseConnectionException(detail=str(e.orig)) from e
+        except SQLAlchemyError as e:
+            raise DatabaseException(detail=str(e)) from e
+
     async def create_member(
         self,
         project_id: uuid.UUID,

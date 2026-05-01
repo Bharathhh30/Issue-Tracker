@@ -26,8 +26,7 @@ async def create_issue(
     """Create a new issue in the specified project.
 
     Requires the caller to be a project member with `can_write_issues` permission.
-    Validates status_code and priority_code against lookup tables.
-    Returns 400 for invalid codes, 403 if user lacks write permission,
+    Returns 403 if user lacks write permission,
     404 if project not found or user is not a member.
     """
     issue = await issue_service.create_issue(
