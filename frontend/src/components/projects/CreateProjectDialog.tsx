@@ -60,7 +60,12 @@ const CreateProjectDialog = ({
   onProjectCreated,
 }: CreateProjectDialogProps) => {
   const [isKeyPrefixManuallyEdited, setIsKeyPrefixManuallyEdited] = useState(false);
-  const createProject = useCreateProject();
+  const createProject = useCreateProject({
+    onSuccess: (project) => {
+      onProjectCreated?.(project);
+      onOpenChange(false);
+    },
+  });
 
   const form = useForm<CreateProjectForm>({
     resolver: zodResolver(createProjectSchema),
@@ -102,14 +107,12 @@ const CreateProjectDialog = ({
 
   const onSubmit = async (data: CreateProjectForm) => {
     try {
-      const project = await createProject.mutateAsync({
+      await createProject.mutateAsync({
         name: data.name.trim(),
         description: data.description?.trim() || undefined,
         key_prefix: data.key_prefix.trim(),
       });
-
-      onProjectCreated?.(project);
-      onOpenChange(false);
+      // Success is handled by the mutation's onSuccess callback
     } catch (_error) {
       // Error handling is managed by the mutation
     }
@@ -119,7 +122,7 @@ const CreateProjectDialog = ({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <AnimatePresence>
         {open && (
-          <DialogContent className="sm:max-w-lg p-0 overflow-hidden" asChild forceMount>
+          <DialogContent className="sm:max-w-lg p-0 overflow-hidden">
             <motion.div {...scaleIn}>
               <DialogHeader className="px-6 pt-6">
                 <DialogTitle className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">
