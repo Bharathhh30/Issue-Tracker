@@ -514,9 +514,7 @@ class TestProjectRepoCreate:
         session = _make_session()
         repo = ProjectRepository(session)
 
-        with patch(
-            "app.repositories.project_repo.Project", return_value=MagicMock()
-        ):
+        with patch("app.repositories.project_repo.Project", return_value=MagicMock()):
             await repo.create(
                 name="Test", description=None, key_prefix="TP", owner_id=TEST_UUID
             )
