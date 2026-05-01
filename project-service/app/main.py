@@ -38,12 +38,23 @@ async def service_error_handler(
 async def validation_error_handler(
     _request: Request, exc: RequestValidationError
 ) -> JSONResponse:
+    errors = []
+    for err in exc.errors():
+        clean_err = {
+            "type": err.get("type"),
+            "loc": err.get("loc"),
+            "msg": err.get("msg"),
+        }
+        if "input" in err:
+            clean_err["input"] = err["input"]
+        errors.append(clean_err)
+
     return JSONResponse(
         status_code=422,
         content={
             "error": {
                 "message": "Invalid request data.",
-                "details": exc.errors(),
+                "details": errors,
             }
         },
     )

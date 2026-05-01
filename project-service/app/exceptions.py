@@ -156,3 +156,73 @@ class ProjectRoleNotSeededException(ProjectServiceBaseException):
 
     def __init__(self) -> None:
         super().__init__(message="PROJECT_MANAGER role not found. Run migrations.")
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Issue exceptions
+# ─────────────────────────────────────────────────────────────────────────────
+
+
+class IssueNotFoundException(ProjectServiceBaseException):
+    """Raised when an issue cannot be found by its UUID.
+
+    Args:
+        issue_id (str | None): UUID of the missing issue.
+    """
+
+    status_code = 404
+
+    def __init__(self, issue_id: str | None = None) -> None:
+        detail = f"issue_id={issue_id}" if issue_id else None
+        super().__init__(message="Issue not found.", detail=detail)
+
+
+class InvalidStatusCodeException(ProjectServiceBaseException):
+    """Raised when the provided status_code does not exist in issue_statuses.
+
+    Args:
+        status_code (str | None): The invalid status code.
+    """
+
+    status_code = 400
+
+    def __init__(self, status_code: str | None = None) -> None:
+        detail = f"status_code={status_code}" if status_code else None
+        super().__init__(
+            message="Invalid status code. Check issue_statuses for valid values.",
+            detail=detail,
+        )
+
+
+class InvalidPriorityCodeException(ProjectServiceBaseException):
+    """Raised when the provided priority_code does not exist in issue_priorities.
+
+    Args:
+        priority_code (str | None): The invalid priority code.
+    """
+
+    status_code = 400
+
+    def __init__(self, priority_code: str | None = None) -> None:
+        detail = f"priority_code={priority_code}" if priority_code else None
+        super().__init__(
+            message="Invalid priority code. Check issue_priorities for valid values.",
+            detail=detail,
+        )
+
+
+class InsufficientPermissionException(ProjectServiceBaseException):
+    """Raised when a user lacks the required permission for an action.
+
+    Args:
+        action (str | None): Description of the denied action.
+    """
+
+    status_code = 403
+
+    def __init__(self, action: str | None = None) -> None:
+        detail = f"action={action}" if action else None
+        super().__init__(
+            message="You do not have permission to perform this action.",
+            detail=detail,
+        )
