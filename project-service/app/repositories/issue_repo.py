@@ -12,7 +12,7 @@ from app.exceptions import (
     DatabaseException,
     DatabaseIntegrityException,
 )
-from app.models.issue import Issue, IssuePriority, IssueStatus, IssueTag
+from app.models.issue import Issue, IssuePriority, IssueStatus, IssueTag, Tag
 
 _UNSET: Any = object()  # sentinel to distinguish "not provided" from None
 
@@ -32,7 +32,7 @@ class IssueRepository:
         assignee_id: uuid.UUID | None = None,
         due_date=None,
         story_points: int | None = None,
-        tags: list[str] | None = None,
+        tag_ids: list[uuid.UUID] | None = None,
     ) -> Issue:
         try:
             issue = Issue(
@@ -49,9 +49,9 @@ class IssueRepository:
             self.session.add(issue)
             await self.session.flush()
 
-            if tags:
-                for tag_value in tags:
-                    issue_tag = IssueTag(issue_id=issue.id, tag=tag_value)
+            if tag_ids:
+                for tag_id in tag_ids:
+                    issue_tag = IssueTag(issue_id=issue.id, tag_id=tag_id)
                     self.session.add(issue_tag)
                 await self.session.flush()
 
@@ -76,7 +76,7 @@ class IssueRepository:
                 .options(
                     selectinload(Issue.status),
                     selectinload(Issue.priority),
-                    selectinload(Issue.tags),
+                    selectinload(Issue.tags).selectinload(IssueTag.tag),
                 )
                 .where(Issue.id == issue_id, Issue.is_deleted.is_(False)),
             )
@@ -93,7 +93,7 @@ class IssueRepository:
                 .options(
                     selectinload(Issue.status),
                     selectinload(Issue.priority),
-                    selectinload(Issue.tags),
+                    selectinload(Issue.tags).selectinload(IssueTag.tag),
                 )
                 .where(Issue.project_id == project_id, Issue.is_deleted.is_(False))
                 .order_by(Issue.created_at.desc()),
@@ -136,7 +136,7 @@ class IssueRepository:
         assignee_id: uuid.UUID | None = _UNSET,
         due_date: date | None = _UNSET,
         story_points: int | None = _UNSET,
-        tags: list[str] | None = _UNSET,
+        tag_ids: list[uuid.UUID] | None = _UNSET,
     ) -> Issue:
         try:
             if title is not None:
@@ -153,13 +153,13 @@ class IssueRepository:
                 issue.due_date = due_date
             if story_points is not _UNSET:
                 issue.story_points = story_points
-            if tags is not _UNSET:
+            if tag_ids is not _UNSET:
                 # Replace all tags: delete existing, add new
                 issue.tags.clear()
                 await self.session.flush()
-                if tags:
-                    for tag_value in tags:
-                        issue_tag = IssueTag(issue_id=issue.id, tag=tag_value)
+                if tag_ids:
+                    for tag_id in tag_ids:
+                        issue_tag = IssueTag(issue_id=issue.id, tag_id=tag_id)
                         self.session.add(issue_tag)
 
             await self.session.flush()

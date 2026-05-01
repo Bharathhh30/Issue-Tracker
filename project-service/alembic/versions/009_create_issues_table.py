@@ -78,7 +78,28 @@ def upgrade() -> None:
     op.create_index("ix_issues_reporter_id", "issues", ["reporter_id"])
     op.create_index("ix_issues_is_deleted", "issues", ["is_deleted"])
 
-    # ── issue_tags ────────────────────────────────────────────────────────
+    # ── tags (project-scoped tag master table) ────────────────────────
+    op.create_table(
+        "tags",
+        sa.Column(
+            "id",
+            sa.Uuid(),
+            primary_key=True,
+            server_default=sa.text("gen_random_uuid()"),
+        ),
+        sa.Column("name", sa.String(100), nullable=False),
+        sa.Column(
+            "project_id",
+            sa.Uuid(),
+            sa.ForeignKey("projects.id", ondelete="CASCADE"),
+            nullable=False,
+        ),
+        sa.UniqueConstraint("project_id", "name", name="uq_tags_project_name"),
+    )
+
+    op.create_index("ix_tags_project_id", "tags", ["project_id"])
+
+    # ── issue_tags (junction) ─────────────────────────────────────────────
     op.create_table(
         "issue_tags",
         sa.Column(
@@ -87,8 +108,13 @@ def upgrade() -> None:
             sa.ForeignKey("issues.id", ondelete="CASCADE"),
             nullable=False,
         ),
-        sa.Column("tag", sa.String(100), nullable=False),
-        sa.PrimaryKeyConstraint("issue_id", "tag", name="pk_issue_tags"),
+        sa.Column(
+            "tag_id",
+            sa.Uuid(),
+            sa.ForeignKey("tags.id", ondelete="CASCADE"),
+            nullable=False,
+        ),
+        sa.PrimaryKeyConstraint("issue_id", "tag_id", name="pk_issue_tags"),
     )
 
     # ── issue_history ─────────────────────────────────────────────────────
@@ -133,6 +159,8 @@ def downgrade() -> None:
     op.drop_index("ix_issue_history_issue_id")
     op.drop_table("issue_history")
     op.drop_table("issue_tags")
+    op.drop_index("ix_tags_project_id")
+    op.drop_table("tags")
     op.drop_index("ix_issues_is_deleted")
     op.drop_index("ix_issues_reporter_id")
     op.drop_index("ix_issues_assignee_id")

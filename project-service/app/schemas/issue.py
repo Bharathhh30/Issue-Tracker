@@ -36,12 +36,12 @@ class IssueCreate(BaseModel):
     project_id: uuid.UUID
     title: str = Field(..., min_length=1, max_length=255)
     description: str | None = Field(None, max_length=10000)
-    status_code: str = Field(default="TODO", max_length=50)
-    priority_code: str = Field(default="MEDIUM", max_length=50)
+    status_id: uuid.UUID
+    priority_id: uuid.UUID
     assignee_id: uuid.UUID | None = None
     due_date: date | None = None
     story_points: int | None = None
-    tags: list[str] | None = None
+    tag_ids: list[uuid.UUID] | None = None
 
     @field_validator("story_points")
     @classmethod
@@ -52,20 +52,37 @@ class IssueCreate(BaseModel):
             )
         return v
 
-    @field_validator("tags")
+
+class IssueUpdate(BaseModel):
+    title: str | None = Field(None, min_length=1, max_length=255)
+    description: str | None = None
+    status_id: uuid.UUID | None = None
+    priority_id: uuid.UUID | None = None
+    assignee_id: uuid.UUID | None = None
+    due_date: date | None = None
+    story_points: int | None = None
+    tag_ids: list[uuid.UUID] | None = None
+
+    @field_validator("story_points")
     @classmethod
-    def validate_tags(cls, v: list[str] | None) -> list[str] | None:
-        if v is not None:
-            cleaned = [tag.strip() for tag in v if tag.strip()]
-            if any(len(tag) > 100 for tag in cleaned):
-                raise ValueError("Each tag must be at most 100 characters.")
-            return cleaned
+    def validate_story_points(cls, v: int | None) -> int | None:
+        if v is not None and v not in VALID_STORY_POINTS:
+            raise ValueError(
+                f"story_points must be one of {sorted(VALID_STORY_POINTS)}"
+            )
         return v
 
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Response schemas
 # ─────────────────────────────────────────────────────────────────────────────
+
+
+class TagResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    name: str
 
 
 class IssueResponse(BaseModel):
@@ -82,20 +99,21 @@ class IssueResponse(BaseModel):
     reporter_id: uuid.UUID
     due_date: date | None
     story_points: int | None
-    tags: list[str] = []
+    tags: list[TagResponse] = []
     created_at: datetime
     updated_at: datetime
 
     @field_validator("tags", mode="before")
     @classmethod
-    def extract_tags(cls, v: list) -> list[str]:
-        """Convert list of IssueTag ORM objects to plain strings."""
+    def extract_tags(cls, v: list) -> list:
+        """Convert list of IssueTag ORM objects to TagResponse-compatible dicts."""
         if not v:
             return []
-        if isinstance(v[0], str):
+        # Already dicts or TagResponse instances
+        if isinstance(v[0], dict):
             return v
-        # ORM IssueTag objects have a .tag attribute
-        return [item.tag for item in v]
+        # ORM IssueTag objects have a .tag relationship (Tag model)
+        return [{"id": item.tag.id, "name": item.tag.name} for item in v]
 
 
 class IssueListItem(BaseModel):
@@ -113,15 +131,15 @@ class IssueListItem(BaseModel):
     reporter_id: uuid.UUID
     due_date: date | None
     story_points: int | None
-    tags: list[str] = []
+    tags: list[TagResponse] = []
     created_at: datetime
     updated_at: datetime
 
     @field_validator("tags", mode="before")
     @classmethod
-    def extract_tags(cls, v: list) -> list[str]:
+    def extract_tags(cls, v: list) -> list:
         if not v:
             return []
-        if isinstance(v[0], str):
+        if isinstance(v[0], dict):
             return v
-        return [item.tag for item in v]
+        return [{"id": item.tag.id, "name": item.tag.name} for item in v]

@@ -34,13 +34,13 @@ async def create_issue(
         project_id=body.project_id,
         title=body.title,
         description=body.description,
-        status_code=body.status_code,
-        priority_code=body.priority_code,
+        status_id=body.status_id,
+        priority_id=body.priority_id,
         reporter_id=user.id,
         assignee_id=body.assignee_id,
         due_date=body.due_date,
         story_points=body.story_points,
-        tags=body.tags,
+        tag_ids=body.tag_ids,
     )
     return DataResponse(data=IssueResponse.model_validate(issue))
 

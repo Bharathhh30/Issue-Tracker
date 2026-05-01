@@ -121,7 +121,30 @@ class Issue(Base):
     )
 
 
+class Tag(Base):
+    """Project-scoped tag master table. Created on the fly."""
+
+    __tablename__ = "tags"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        Uuid,
+        primary_key=True,
+        server_default=text("gen_random_uuid()"),
+    )
+    name: Mapped[str] = mapped_column(String(100), nullable=False)
+    project_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid,
+        ForeignKey("projects.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+
+    # Relationships
+    issue_tags: Mapped[list["IssueTag"]] = relationship(back_populates="tag")
+
+
 class IssueTag(Base):
+    """Junction table linking issues to tags."""
+
     __tablename__ = "issue_tags"
 
     issue_id: Mapped[uuid.UUID] = mapped_column(
@@ -129,9 +152,15 @@ class IssueTag(Base):
         ForeignKey("issues.id", ondelete="CASCADE"),
         primary_key=True,
     )
-    tag: Mapped[str] = mapped_column(String(100), primary_key=True)
+    tag_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid,
+        ForeignKey("tags.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
 
+    # Relationships
     issue: Mapped["Issue"] = relationship(back_populates="tags")
+    tag: Mapped["Tag"] = relationship(back_populates="issue_tags")
 
 
 class IssueHistory(Base):
