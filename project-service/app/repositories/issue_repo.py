@@ -10,7 +10,7 @@ from app.exceptions import (
     DatabaseException,
     DatabaseIntegrityException,
 )
-from app.models.issue import Issue, IssueTag
+from app.models.issue import Issue, IssuePriority, IssueStatus, IssueTag
 
 
 class IssueRepository:
@@ -22,8 +22,8 @@ class IssueRepository:
         project_id: uuid.UUID,
         title: str,
         description: str | None,
-        status_code: str,
-        priority_code: str,
+        status_id: uuid.UUID,
+        priority_id: uuid.UUID,
         reporter_id: uuid.UUID,
         assignee_id: uuid.UUID | None = None,
         due_date=None,
@@ -35,8 +35,8 @@ class IssueRepository:
                 project_id=project_id,
                 title=title,
                 description=description,
-                status_code=status_code,
-                priority_code=priority_code,
+                status_id=status_id,
+                priority_id=priority_id,
                 reporter_id=reporter_id,
                 assignee_id=assignee_id,
                 due_date=due_date,
@@ -93,6 +93,28 @@ class IssueRepository:
                 .order_by(Issue.created_at.desc()),
             )
             return list(result.scalars().all())
+        except OperationalError as e:
+            raise DatabaseConnectionException(detail=str(e.orig)) from e
+        except SQLAlchemyError as e:
+            raise DatabaseException(detail=str(e)) from e
+
+    async def get_status_by_code(self, code: str) -> IssueStatus | None:
+        try:
+            result = await self.session.execute(
+                select(IssueStatus).where(IssueStatus.code == code)
+            )
+            return result.scalar_one_or_none()
+        except OperationalError as e:
+            raise DatabaseConnectionException(detail=str(e.orig)) from e
+        except SQLAlchemyError as e:
+            raise DatabaseException(detail=str(e)) from e
+
+    async def get_priority_by_code(self, code: str) -> IssuePriority | None:
+        try:
+            result = await self.session.execute(
+                select(IssuePriority).where(IssuePriority.code == code)
+            )
+            return result.scalar_one_or_none()
         except OperationalError as e:
             raise DatabaseConnectionException(detail=str(e.orig)) from e
         except SQLAlchemyError as e:

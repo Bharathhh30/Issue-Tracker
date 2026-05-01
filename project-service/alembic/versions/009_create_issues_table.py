@@ -35,18 +35,16 @@ def upgrade() -> None:
         sa.Column("title", sa.String(255), nullable=False),
         sa.Column("description", sa.Text(), nullable=True),
         sa.Column(
-            "status_code",
-            sa.String(50),
-            sa.ForeignKey("issue_statuses.code"),
+            "status_id",
+            sa.Uuid(),
+            sa.ForeignKey("issue_statuses.id"),
             nullable=False,
-            server_default=sa.text("'TODO'"),
         ),
         sa.Column(
-            "priority_code",
-            sa.String(50),
-            sa.ForeignKey("issue_priorities.code"),
+            "priority_id",
+            sa.Uuid(),
+            sa.ForeignKey("issue_priorities.id"),
             nullable=False,
-            server_default=sa.text("'MEDIUM'"),
         ),
         sa.Column("assignee_id", sa.Uuid(), nullable=True),
         sa.Column("reporter_id", sa.Uuid(), nullable=False),
@@ -68,8 +66,8 @@ def upgrade() -> None:
     )
 
     op.create_index("ix_issues_project_id", "issues", ["project_id"])
-    op.create_index("ix_issues_status_code", "issues", ["status_code"])
-    op.create_index("ix_issues_priority_code", "issues", ["priority_code"])
+    op.create_index("ix_issues_status_id", "issues", ["status_id"])
+    op.create_index("ix_issues_priority_id", "issues", ["priority_id"])
     op.create_index("ix_issues_assignee_id", "issues", ["assignee_id"])
     op.create_index("ix_issues_reporter_id", "issues", ["reporter_id"])
 
@@ -130,7 +128,7 @@ def downgrade() -> None:
     op.drop_table("issue_tags")
     op.drop_index("ix_issues_reporter_id")
     op.drop_index("ix_issues_assignee_id")
-    op.drop_index("ix_issues_priority_code")
-    op.drop_index("ix_issues_status_code")
+    op.drop_index("ix_issues_priority_id")
+    op.drop_index("ix_issues_status_id")
     op.drop_index("ix_issues_project_id")
     op.drop_table("issues")

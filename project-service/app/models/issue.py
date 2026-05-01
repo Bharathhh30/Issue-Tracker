@@ -80,17 +80,15 @@ class Issue(Base):
     issue_key: Mapped[str | None] = mapped_column(String(50), nullable=True)
     title: Mapped[str] = mapped_column(String(255), nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
-    status_code: Mapped[str] = mapped_column(
-        String(50),
-        ForeignKey("issue_statuses.code"),
+    status_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid,
+        ForeignKey("issue_statuses.id"),
         nullable=False,
-        server_default=text("'TODO'"),
     )
-    priority_code: Mapped[str] = mapped_column(
-        String(50),
-        ForeignKey("issue_priorities.code"),
+    priority_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid,
+        ForeignKey("issue_priorities.id"),
         nullable=False,
-        server_default=text("'MEDIUM'"),
     )
     assignee_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
     reporter_id: Mapped[uuid.UUID] = mapped_column(Uuid, nullable=False)
@@ -109,13 +107,8 @@ class Issue(Base):
 
     # Relationships
     project: Mapped["Project"] = relationship(back_populates="issues")
-    status: Mapped["IssueStatus"] = relationship(
-        foreign_keys=[status_code], primaryjoin="Issue.status_code == IssueStatus.code"
-    )
-    priority: Mapped["IssuePriority"] = relationship(
-        foreign_keys=[priority_code],
-        primaryjoin="Issue.priority_code == IssuePriority.code",
-    )
+    status: Mapped["IssueStatus"] = relationship(foreign_keys=[status_id])
+    priority: Mapped["IssuePriority"] = relationship(foreign_keys=[priority_id])
     tags: Mapped[list["IssueTag"]] = relationship(
         back_populates="issue", cascade="all, delete-orphan"
     )
