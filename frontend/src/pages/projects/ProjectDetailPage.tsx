@@ -1,10 +1,21 @@
 import PageWrapper from "@/components/motion/PageWrapper";
 import EditProjectDialog from "@/components/projects/EditProjectDialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { useDeleteProject } from "@/hooks/useDeleteProject";
 import { useProject } from "@/hooks/useProject";
-import { AlertCircle, Edit, Folder, Loader2 } from "lucide-react";
+import { AlertCircle, Edit, Folder, Loader2, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 
 interface ProjectDetailPageParams {
@@ -13,8 +24,28 @@ interface ProjectDetailPageParams {
 
 const ProjectDetailPage = () => {
   const { projectId } = useParams<ProjectDetailPageParams>();
+  const navigate = useNavigate();
   const { data: project, isLoading, isError, error, refetch } = useProject(projectId || "");
   const [editDialogOpen, setEditDialogOpen] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+
+  const deleteProject = useDeleteProject({
+    onSuccess: () => {
+      toast.success("Project deleted successfully");
+      navigate("/");
+    },
+  });
+
+  const handleDeleteProject = () => {
+    if (projectId) {
+      deleteProject.mutate(projectId, {
+        onError: () => {
+          toast.error("Failed to delete project");
+        },
+      });
+    }
+    setDeleteDialogOpen(false);
+  };
 
   if (!projectId) {
     return (
@@ -86,15 +117,26 @@ const ProjectDetailPage = () => {
           </div>
 
           {project && (
-            <Button
-              onClick={() => setEditDialogOpen(true)}
-              variant="outline"
-              size="sm"
-              className="flex items-center gap-2"
-            >
-              <Edit className="size-4" />
-              Edit Project
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button
+                onClick={() => setEditDialogOpen(true)}
+                variant="outline"
+                size="sm"
+                className="flex items-center gap-2"
+              >
+                <Edit className="size-4" />
+                Edit Project
+              </Button>
+              <Button
+                onClick={() => setDeleteDialogOpen(true)}
+                variant="destructive"
+                size="sm"
+                className="flex items-center gap-2"
+              >
+                <Trash2 className="size-4" />
+                Delete Project
+              </Button>
+            </div>
           )}
         </div>
 
@@ -118,6 +160,35 @@ const ProjectDetailPage = () => {
           }}
         />
       )}
+
+      {/* Delete Project Dialog */}
+      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete this project? This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDeleteProject}
+              disabled={deleteProject.isPending}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {deleteProject.isPending ? (
+                <>
+                  <Loader2 className="size-4 animate-spin mr-2" />
+                  Deleting...
+                </>
+              ) : (
+                "Delete Project"
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </PageWrapper>
   );
 };

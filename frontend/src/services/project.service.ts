@@ -30,4 +30,8 @@ export const projectService = {
     );
     return data.data;
   },
+
+  remove: async (projectId: string): Promise<void> => {
+    await apiClient.delete(`/api/v1/projects/${projectId}`);
+  },
 };
