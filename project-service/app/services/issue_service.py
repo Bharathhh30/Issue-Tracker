@@ -177,9 +177,7 @@ async def update_issue(
         await session.rollback()
         raise DatabaseException(detail=f"Commit failed: {e}") from e
 
-    await session.refresh(
-        updated_issue, attribute_names=["status", "priority", "tags"]
-    )
+    await session.refresh(updated_issue, attribute_names=["status", "priority", "tags"])
     return updated_issue
 
 

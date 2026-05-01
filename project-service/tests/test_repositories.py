@@ -99,7 +99,7 @@ class TestIssueRepoCreate:
                 status_id=TEST_UUID_3,
                 priority_id=TEST_UUID_3,
                 reporter_id=TEST_UUID,
-                tags=None,
+                tag_ids=None,
             )
 
         session.add.assert_called_once_with(stub_issue)
@@ -112,6 +112,9 @@ class TestIssueRepoCreate:
         stub_issue = MagicMock()
         stub_issue.id = TEST_UUID
 
+        tag_id_1 = uuid.UUID("dddddddd-dddd-dddd-dddd-dddddddddddd")
+        tag_id_2 = uuid.UUID("eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee")
+
         with patch("app.repositories.issue_repo.Issue", return_value=stub_issue):
             with patch("app.repositories.issue_repo.IssueTag") as MockTag:
                 MockTag.return_value = MagicMock()
@@ -122,7 +125,7 @@ class TestIssueRepoCreate:
                     status_id=TEST_UUID_3,
                     priority_id=TEST_UUID_3,
                     reporter_id=TEST_UUID,
-                    tags=["backend", "urgent"],
+                    tag_ids=[tag_id_1, tag_id_2],
                 )
 
         assert session.flush.await_count == 2  # issue flush + tags flush

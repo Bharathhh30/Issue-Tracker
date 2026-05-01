@@ -12,7 +12,7 @@ from app.exceptions import (
     DatabaseException,
     DatabaseIntegrityException,
 )
-from app.models.issue import Issue, IssuePriority, IssueStatus, IssueTag, Tag
+from app.models.issue import Issue, IssuePriority, IssueStatus, IssueTag
 
 _UNSET: Any = object()  # sentinel to distinguish "not provided" from None
 

@@ -135,8 +135,12 @@ class TestCreateIssue:
             due_date=date(2026, 6, 15),
             story_points=5,
             tags=[
-                StubIssueTag(tag_id=TEST_TAG_ID_1, tag=StubTag(id=TEST_TAG_ID_1, name="backend")),
-                StubIssueTag(tag_id=TEST_TAG_ID_2, tag=StubTag(id=TEST_TAG_ID_2, name="urgent")),
+                StubIssueTag(
+                    tag_id=TEST_TAG_ID_1, tag=StubTag(id=TEST_TAG_ID_1, name="backend")
+                ),
+                StubIssueTag(
+                    tag_id=TEST_TAG_ID_2, tag=StubTag(id=TEST_TAG_ID_2, name="urgent")
+                ),
             ],
         )
         mock_create.return_value = stub
@@ -366,8 +370,12 @@ class TestGetIssue:
     async def test_get_issue_includes_tags(self, mock_get, client):
         stub = StubIssue(
             tags=[
-                StubIssueTag(tag_id=TEST_TAG_ID_1, tag=StubTag(id=TEST_TAG_ID_1, name="frontend")),
-                StubIssueTag(tag_id=TEST_TAG_ID_2, tag=StubTag(id=TEST_TAG_ID_2, name="p1")),
+                StubIssueTag(
+                    tag_id=TEST_TAG_ID_1, tag=StubTag(id=TEST_TAG_ID_1, name="frontend")
+                ),
+                StubIssueTag(
+                    tag_id=TEST_TAG_ID_2, tag=StubTag(id=TEST_TAG_ID_2, name="p1")
+                ),
             ],
         )
         mock_get.return_value = stub
@@ -917,8 +925,12 @@ class TestIssueSchemaValidation:
         data = IssueResponse.model_validate(
             StubIssue(
                 tags=[
-                    StubIssueTag(tag_id=TEST_TAG_ID_1, tag=StubTag(id=TEST_TAG_ID_1, name="a")),
-                    StubIssueTag(tag_id=TEST_TAG_ID_2, tag=StubTag(id=TEST_TAG_ID_2, name="b")),
+                    StubIssueTag(
+                        tag_id=TEST_TAG_ID_1, tag=StubTag(id=TEST_TAG_ID_1, name="a")
+                    ),
+                    StubIssueTag(
+                        tag_id=TEST_TAG_ID_2, tag=StubTag(id=TEST_TAG_ID_2, name="b")
+                    ),
                 ]
             )
         )
@@ -968,7 +980,9 @@ class TestUpdateIssue:
         updated_stub = StubIssue(
             title="New",
             story_points=8,
-            status=StubIssueStatus(id=new_status_id, code="IN_PROGRESS", label="In Progress"),
+            status=StubIssueStatus(
+                id=new_status_id, code="IN_PROGRESS", label="In Progress"
+            ),
         )
         mock_update.return_value = updated_stub
 
@@ -1065,7 +1079,9 @@ class TestUpdateIssue:
     async def test_update_issue_with_tag_ids(self, mock_update, client):
         updated_stub = StubIssue(
             tags=[
-                StubIssueTag(tag_id=TEST_TAG_ID_1, tag=StubTag(id=TEST_TAG_ID_1, name="backend")),
+                StubIssueTag(
+                    tag_id=TEST_TAG_ID_1, tag=StubTag(id=TEST_TAG_ID_1, name="backend")
+                ),
             ]
         )
         mock_update.return_value = updated_stub
