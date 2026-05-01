@@ -1,7 +1,7 @@
 import uuid
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError, OperationalError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -117,4 +117,26 @@ class ProjectRepository:
         except OperationalError as e:
             raise DatabaseConnectionException(detail=str(e.orig)) from e
         except SQLAlchemyError as e:
+            raise DatabaseException(detail=str(e)) from e
+
+    async def increment_issue_seq(self, project_id: uuid.UUID) -> int:
+        """Atomically increment issue_seq and return the new value.
+
+        Uses UPDATE ... RETURNING to avoid race conditions.
+        """
+        try:
+            stmt = (
+                update(Project)
+                .where(Project.id == project_id)
+                .values(issue_seq=Project.issue_seq + 1)
+                .returning(Project.issue_seq)
+            )
+            result = await self.session.execute(stmt)
+            new_seq = result.scalar_one()
+            return new_seq
+        except OperationalError as e:
+            await self.session.rollback()
+            raise DatabaseConnectionException(detail=str(e.orig)) from e
+        except SQLAlchemyError as e:
+            await self.session.rollback()
             raise DatabaseException(detail=str(e)) from e

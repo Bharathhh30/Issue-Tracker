@@ -2,6 +2,7 @@ import uuid
 from datetime import date, datetime
 
 from sqlalchemy import (
+    Boolean,
     Date,
     DateTime,
     ForeignKey,
@@ -94,6 +95,9 @@ class Issue(Base):
     reporter_id: Mapped[uuid.UUID] = mapped_column(Uuid, nullable=False)
     due_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     story_points: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
+    is_deleted: Mapped[bool] = mapped_column(
+        Boolean, server_default=text("false"), nullable=False
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=text("now()"),

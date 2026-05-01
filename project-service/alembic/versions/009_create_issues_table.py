@@ -51,6 +51,12 @@ def upgrade() -> None:
         sa.Column("due_date", sa.Date(), nullable=True),
         sa.Column("story_points", sa.SmallInteger(), nullable=True),
         sa.Column(
+            "is_deleted",
+            sa.Boolean(),
+            server_default=sa.text("false"),
+            nullable=False,
+        ),
+        sa.Column(
             "created_at",
             sa.DateTime(timezone=True),
             server_default=sa.text("now()"),
@@ -70,6 +76,7 @@ def upgrade() -> None:
     op.create_index("ix_issues_priority_id", "issues", ["priority_id"])
     op.create_index("ix_issues_assignee_id", "issues", ["assignee_id"])
     op.create_index("ix_issues_reporter_id", "issues", ["reporter_id"])
+    op.create_index("ix_issues_is_deleted", "issues", ["is_deleted"])
 
     # ── issue_tags ────────────────────────────────────────────────────────
     op.create_table(
@@ -126,6 +133,7 @@ def downgrade() -> None:
     op.drop_index("ix_issue_history_issue_id")
     op.drop_table("issue_history")
     op.drop_table("issue_tags")
+    op.drop_index("ix_issues_is_deleted")
     op.drop_index("ix_issues_reporter_id")
     op.drop_index("ix_issues_assignee_id")
     op.drop_index("ix_issues_priority_id")
