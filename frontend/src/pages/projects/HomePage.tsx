@@ -15,21 +15,19 @@ import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 
 const HomePage = () => {
-  const { data: projects, isLoading, isError, error, refetch } = useProjects();
+  const { data: projects, isError, error, refetch } = useProjects();
   const navigate = useNavigate();
   const [dialogOpen, setDialogOpen] = useState(false);
-
-  const hasProjects = !isLoading && !isError && projects && projects.length > 0;
 
   const handleProjectCreated = (project: Project) => {
     toast.success("Project created successfully");
     navigate(`/projects/${project.id}`);
   };
 
-  // Error state
-  if (isError) {
-    return (
-      <PageWrapper>
+  const renderContent = () => {
+    // Error state - only show if there's an actual error
+    if (isError) {
+      return (
         <div className="flex items-center justify-center min-h-[60vh]">
           <div className="text-center space-y-6 bg-muted/30 rounded-lg border p-8 max-w-md">
             <div className="flex justify-center">
@@ -46,9 +44,26 @@ const HomePage = () => {
             </Button>
           </div>
         </div>
-      </PageWrapper>
+      );
+    }
+
+    // Loading or no projects - show empty state (TextFlippingBoard)
+    const hasProjects = projects && projects.length > 0;
+    if (!hasProjects) {
+      return <EmptyProjectsState />;
+    }
+
+    // Has projects - show project grid
+    return (
+      <StaggerList className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        {projects.map((project) => (
+          <StaggerItem key={project.id}>
+            <ProjectCard project={project} />
+          </StaggerItem>
+        ))}
+      </StaggerList>
     );
-  }
+  };
 
   return (
     <PageWrapper>
@@ -69,21 +84,10 @@ const HomePage = () => {
         </Button>
       </div>
 
-      {/* Empty State (loading or no projects) */}
-      {!hasProjects && <EmptyProjectsState />}
+      {/* Content - mutually exclusive states */}
+      {renderContent()}
 
-      {/* Project Grid */}
-      {hasProjects && (
-        <StaggerList className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {projects.map((project) => (
-            <StaggerItem key={project.id}>
-              <ProjectCard project={project} />
-            </StaggerItem>
-          ))}
-        </StaggerList>
-      )}
-
-      {/* Create Project Dialog */}
+      {/* Create Project Dialog - always rendered */}
       <CreateProjectDialog
         open={dialogOpen}
         onOpenChange={setDialogOpen}
