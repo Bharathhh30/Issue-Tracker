@@ -12,5 +12,16 @@ export default defineConfig({
 	},
 	server: {
 		port: 3000,
+		proxy: {
+			'/api/v1/auth': {
+				target: 'http://localhost:8001',
+				changeOrigin: true,
+				cookieDomainRewrite: 'localhost',
+			},
+			'/api/v1/projects': {
+				target: 'http://localhost:8002',
+				changeOrigin: true,
+			},
+		},
 	},
 });
