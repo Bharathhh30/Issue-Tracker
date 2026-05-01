@@ -96,3 +96,33 @@ class IssueResponse(BaseModel):
             return v
         # ORM IssueTag objects have a .tag attribute
         return [item.tag for item in v]
+
+
+class IssueListItem(BaseModel):
+    """Lightweight issue representation for list endpoints (no description)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    project_id: uuid.UUID
+    issue_key: str | None
+    title: str
+    status: IssueStatusResponse
+    priority: IssuePriorityResponse
+    assignee_id: uuid.UUID | None
+    reporter_id: uuid.UUID
+    due_date: date | None
+    story_points: int | None
+    tags: list[str] = []
+    created_at: datetime
+    updated_at: datetime
+
+    @field_validator("tags", mode="before")
+    @classmethod
+    def extract_tags(cls, v: list) -> list[str]:
+        if not v:
+            return []
+        if isinstance(v[0], str):
+            return v
+        return [item.tag for item in v]
+
