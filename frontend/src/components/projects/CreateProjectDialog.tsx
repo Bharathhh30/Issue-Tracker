@@ -22,13 +22,18 @@ import type { Project } from "@/types/project";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { AnimatePresence, motion } from "framer-motion";
 import { Loader2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
 const createProjectSchema = z.object({
   name: z.string().min(1, "Name is required").max(255, "Name must be 255 characters or less"),
-  key_prefix: z.string().regex(/^[A-Z]{2,10}$/, "Must be 2-10 uppercase letters"),
+  key_prefix: z
+    .string()
+    .regex(
+      /^[A-Z]{2,10}$/,
+      "Must be 2–10 uppercase letters only (no numbers or special characters)"
+    ),
   description: z
     .string()
     .max(5000, "Description must be 5000 characters or less")
@@ -37,16 +42,6 @@ const createProjectSchema = z.object({
 });
 
 type CreateProjectForm = z.infer<typeof createProjectSchema>;
-
-// Generate key prefix from name
-const generateKeyPrefix = (name: string): string => {
-  return name
-    .trim()
-    .split(/\s+/)
-    .map((word) => word.charAt(0).toUpperCase())
-    .join("")
-    .slice(0, 10);
-};
 
 interface CreateProjectDialogProps {
   open: boolean;
@@ -59,7 +54,6 @@ const CreateProjectDialog = ({
   onOpenChange,
   onProjectCreated,
 }: CreateProjectDialogProps) => {
-  const [isKeyPrefixManuallyEdited, setIsKeyPrefixManuallyEdited] = useState(false);
   const createProject = useCreateProject({
     onSuccess: (project) => {
       onProjectCreated?.(project);
@@ -76,33 +70,16 @@ const CreateProjectDialog = ({
     },
   });
 
-  // Auto-generate key prefix when name changes (if not manually edited)
-  const watchedName = form.watch("name");
-  useEffect(() => {
-    if (!isKeyPrefixManuallyEdited && watchedName.trim()) {
-      const generated = generateKeyPrefix(watchedName);
-      form.setValue("key_prefix", generated);
-    }
-  }, [watchedName, isKeyPrefixManuallyEdited, form]);
-
   // Reset form when dialog closes
   useEffect(() => {
     if (!open) {
       form.reset();
-      setIsKeyPrefixManuallyEdited(false);
     }
   }, [open, form]);
 
   const handleKeyPrefixChange = (value: string) => {
     const uppercased = value.toUpperCase();
     form.setValue("key_prefix", uppercased);
-
-    // Track if manually edited
-    if (value.trim() === "") {
-      setIsKeyPrefixManuallyEdited(false);
-    } else {
-      setIsKeyPrefixManuallyEdited(true);
-    }
   };
 
   const onSubmit = async (data: CreateProjectForm) => {
@@ -176,7 +153,7 @@ const CreateProjectDialog = ({
                         </FormLabel>
                         <FormControl>
                           <Input
-                            placeholder="e.g. BE"
+                            placeholder="e.g. PROJ"
                             {...field}
                             onChange={(e) => handleKeyPrefixChange(e.target.value)}
                             className="h-10 font-mono uppercase bg-zinc-50 dark:bg-zinc-800/50 border-zinc-200 dark:border-zinc-700 focus-visible:ring-amber-500 focus-visible:border-amber-500"
@@ -184,8 +161,7 @@ const CreateProjectDialog = ({
                         </FormControl>
                         <FormMessage />
                         <p className="text-xs text-zinc-400 dark:text-zinc-500">
-                          2-10 uppercase letters. Used as issue prefix (e.g. BE-001). Auto-generated
-                          from name.
+                          2–10 uppercase letters only (e.g. PROJ). Used as issue prefix like PROJ
                         </p>
                       </FormItem>
                     )}
