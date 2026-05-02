@@ -1,32 +1,33 @@
+import { Button } from "@/components/ui/button";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
 import { useForgotPassword } from "@/hooks/useForgotPassword";
+import { type ForgotPasswordFormValues, forgotPasswordSchema } from "@/lib/validations/auth";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { Link } from "react-router-dom";
-import { z } from "zod";
-
-const forgotPasswordSchema = z.object({
-  email: z.string().email("Invalid email format"),
-});
-
-type ForgotPasswordFormValues = z.infer<typeof forgotPasswordSchema>;
 
 const ForgotPasswordForm = () => {
   const { forgotPassword, isLoading, error, isSuccess } = useForgotPassword();
 
-  const {
-    register,
-    handleSubmit,
-    formState: { errors },
-  } = useForm<ForgotPasswordFormValues>({
+  const form = useForm<ForgotPasswordFormValues>({
     resolver: zodResolver(forgotPasswordSchema),
+    defaultValues: {
+      email: "",
+    },
+    mode: "onTouched",
   });
 
   const onSubmit = async (values: ForgotPasswordFormValues) => {
     await forgotPassword({ email: values.email.toLowerCase() });
   };
-
-  const inputClasses =
-    "h-10 w-full rounded-md border border-zinc-800 bg-zinc-900 px-3 text-sm text-white placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-amber-500";
 
   if (isSuccess) {
     return (
@@ -43,40 +44,49 @@ const ForgotPasswordForm = () => {
   }
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-      {error && <p className="text-sm text-red-500 text-center">{error}</p>}
-      <div className="space-y-1">
-        <label
-          htmlFor="email"
-          className="text-xs font-medium text-zinc-400 uppercase tracking-wider"
-        >
-          Email
-        </label>
-        <input
-          id="email"
-          {...register("email")}
-          type="email"
-          placeholder="you@example.com"
-          className={inputClasses}
-          disabled={isLoading}
+    <Form {...form}>
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+        {error && (
+          <div className="p-3 rounded-md bg-destructive/10 border border-destructive/20 text-center">
+            <p className="text-sm text-destructive font-medium">{error}</p>
+          </div>
+        )}
+
+        <FormField
+          control={form.control}
+          name="email"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Email</FormLabel>
+              <FormControl>
+                <Input
+                  {...field}
+                  type="email"
+                  placeholder="you@example.com"
+                  disabled={isLoading}
+                  className="bg-zinc-900 border-zinc-800 text-white"
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
         />
-        {errors.email && <p className="text-xs text-red-500">{errors.email.message}</p>}
-      </div>
 
-      <button
-        type="submit"
-        disabled={isLoading}
-        className="h-10 w-full rounded-md bg-amber-600 text-sm font-bold text-white hover:bg-amber-500 disabled:opacity-50 mt-2"
-      >
-        {isLoading ? "Sending..." : "Send Reset Link"}
-      </button>
+        <Button
+          type="submit"
+          disabled={isLoading}
+          className="w-full bg-amber-600 hover:bg-amber-500 text-white font-bold"
+        >
+          {isLoading ? "Sending..." : "Send Reset Link"}
+        </Button>
 
-      <div className="text-center">
-        <Link to="/login" className="text-sm text-zinc-500 hover:text-white">
-          Back to Login
-        </Link>
-      </div>
-    </form>
+        <div className="text-center">
+          <Link to="/login" className="text-sm text-zinc-500 hover:text-white">
+            Back to Login
+          </Link>
+        </div>
+      </form>
+    </Form>
   );
 };
 
