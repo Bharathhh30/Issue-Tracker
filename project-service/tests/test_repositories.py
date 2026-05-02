@@ -99,7 +99,7 @@ class TestIssueRepoCreate:
                 status_id=TEST_UUID_3,
                 priority_id=TEST_UUID_3,
                 reporter_id=TEST_UUID,
-                tags=None,
+                tag_ids=None,
             )
 
         session.add.assert_called_once_with(stub_issue)
@@ -112,6 +112,9 @@ class TestIssueRepoCreate:
         stub_issue = MagicMock()
         stub_issue.id = TEST_UUID
 
+        tag_id_1 = uuid.UUID("dddddddd-dddd-dddd-dddd-dddddddddddd")
+        tag_id_2 = uuid.UUID("eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee")
+
         with patch("app.repositories.issue_repo.Issue", return_value=stub_issue):
             with patch("app.repositories.issue_repo.IssueTag") as MockTag:
                 MockTag.return_value = MagicMock()
@@ -122,7 +125,7 @@ class TestIssueRepoCreate:
                     status_id=TEST_UUID_3,
                     priority_id=TEST_UUID_3,
                     reporter_id=TEST_UUID,
-                    tags=["backend", "urgent"],
+                    tag_ids=[tag_id_1, tag_id_2],
                 )
 
         assert session.flush.await_count == 2  # issue flush + tags flush
@@ -247,76 +250,6 @@ class TestIssueRepoGetByProject:
 
         with pytest.raises(DatabaseException):
             await repo.get_by_project(TEST_UUID_2)
-
-
-class TestIssueRepoGetStatusByCode:
-    async def test_status_found(self):
-        session = _make_session()
-        stub = MagicMock()
-        session.execute = AsyncMock(return_value=_mock_result_scalar(stub))
-        repo = IssueRepository(session)
-
-        result = await repo.get_status_by_code("TODO")
-        assert result == stub
-
-    async def test_status_not_found(self):
-        session = _make_session()
-        session.execute = AsyncMock(return_value=_mock_result_scalar(None))
-        repo = IssueRepository(session)
-
-        result = await repo.get_status_by_code("INVALID")
-        assert result is None
-
-    async def test_status_operational_error(self):
-        session = _make_session()
-        session.execute = AsyncMock(side_effect=_make_operational_error())
-        repo = IssueRepository(session)
-
-        with pytest.raises(DatabaseConnectionException):
-            await repo.get_status_by_code("TODO")
-
-    async def test_status_sqlalchemy_error(self):
-        session = _make_session()
-        session.execute = AsyncMock(side_effect=_make_sqlalchemy_error())
-        repo = IssueRepository(session)
-
-        with pytest.raises(DatabaseException):
-            await repo.get_status_by_code("TODO")
-
-
-class TestIssueRepoGetPriorityByCode:
-    async def test_priority_found(self):
-        session = _make_session()
-        stub = MagicMock()
-        session.execute = AsyncMock(return_value=_mock_result_scalar(stub))
-        repo = IssueRepository(session)
-
-        result = await repo.get_priority_by_code("HIGH")
-        assert result == stub
-
-    async def test_priority_not_found(self):
-        session = _make_session()
-        session.execute = AsyncMock(return_value=_mock_result_scalar(None))
-        repo = IssueRepository(session)
-
-        result = await repo.get_priority_by_code("INVALID")
-        assert result is None
-
-    async def test_priority_operational_error(self):
-        session = _make_session()
-        session.execute = AsyncMock(side_effect=_make_operational_error())
-        repo = IssueRepository(session)
-
-        with pytest.raises(DatabaseConnectionException):
-            await repo.get_priority_by_code("HIGH")
-
-    async def test_priority_sqlalchemy_error(self):
-        session = _make_session()
-        session.execute = AsyncMock(side_effect=_make_sqlalchemy_error())
-        repo = IssueRepository(session)
-
-        with pytest.raises(DatabaseException):
-            await repo.get_priority_by_code("HIGH")
 
 
 # ===================================================================

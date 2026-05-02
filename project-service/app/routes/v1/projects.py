@@ -122,7 +122,7 @@ async def add_member(
         session,
         project_id=project_id,
         user_id=body.user_id,
-        role_code=body.role_code,
+        role_id=body.role_id,
         current_user_id=user.id,
     )
     return DataResponse(data=ProjectMemberResponse.model_validate(member))

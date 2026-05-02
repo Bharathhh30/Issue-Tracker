@@ -61,4 +61,4 @@ class ProjectListResponse(BaseModel):
 
 class AddMemberRequest(BaseModel):
     user_id: uuid.UUID
-    role_code: str = Field(..., min_length=1, max_length=50)
+    role_id: uuid.UUID

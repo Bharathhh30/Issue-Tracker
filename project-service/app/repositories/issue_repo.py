@@ -1,4 +1,6 @@
 import uuid
+from datetime import date
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError, OperationalError, SQLAlchemyError
@@ -10,7 +12,9 @@ from app.exceptions import (
     DatabaseException,
     DatabaseIntegrityException,
 )
-from app.models.issue import Issue, IssuePriority, IssueStatus, IssueTag
+from app.models.issue import Issue, IssueTag
+
+_UNSET: Any = object()  # sentinel to distinguish "not provided" from None
 
 
 class IssueRepository:
@@ -28,7 +32,7 @@ class IssueRepository:
         assignee_id: uuid.UUID | None = None,
         due_date=None,
         story_points: int | None = None,
-        tags: list[str] | None = None,
+        tag_ids: list[uuid.UUID] | None = None,
     ) -> Issue:
         try:
             issue = Issue(
@@ -45,9 +49,9 @@ class IssueRepository:
             self.session.add(issue)
             await self.session.flush()
 
-            if tags:
-                for tag_value in tags:
-                    issue_tag = IssueTag(issue_id=issue.id, tag=tag_value)
+            if tag_ids:
+                for tag_id in tag_ids:
+                    issue_tag = IssueTag(issue_id=issue.id, tag_id=tag_id)
                     self.session.add(issue_tag)
                 await self.session.flush()
 
@@ -72,9 +76,9 @@ class IssueRepository:
                 .options(
                     selectinload(Issue.status),
                     selectinload(Issue.priority),
-                    selectinload(Issue.tags),
+                    selectinload(Issue.tags).selectinload(IssueTag.tag),
                 )
-                .where(Issue.id == issue_id),
+                .where(Issue.id == issue_id, Issue.is_deleted.is_(False)),
             )
             return result.scalar_one_or_none()
         except OperationalError as e:
@@ -89,9 +93,9 @@ class IssueRepository:
                 .options(
                     selectinload(Issue.status),
                     selectinload(Issue.priority),
-                    selectinload(Issue.tags),
+                    selectinload(Issue.tags).selectinload(IssueTag.tag),
                 )
-                .where(Issue.project_id == project_id)
+                .where(Issue.project_id == project_id, Issue.is_deleted.is_(False))
                 .order_by(Issue.created_at.desc()),
             )
             return list(result.scalars().all())
@@ -100,24 +104,66 @@ class IssueRepository:
         except SQLAlchemyError as e:
             raise DatabaseException(detail=str(e)) from e
 
-    async def get_status_by_code(self, code: str) -> IssueStatus | None:
+    async def update(
+        self,
+        issue: Issue,
+        title: str | None = None,
+        description: str | None = _UNSET,
+        status_id: uuid.UUID | None = None,
+        priority_id: uuid.UUID | None = None,
+        assignee_id: uuid.UUID | None = _UNSET,
+        due_date: date | None = _UNSET,
+        story_points: int | None = _UNSET,
+        tag_ids: list[uuid.UUID] | None = _UNSET,
+    ) -> Issue:
         try:
-            result = await self.session.execute(
-                select(IssueStatus).where(IssueStatus.code == code)
+            if title is not None:
+                issue.title = title
+            if description is not _UNSET:
+                issue.description = description
+            if status_id is not None:
+                issue.status_id = status_id
+            if priority_id is not None:
+                issue.priority_id = priority_id
+            if assignee_id is not _UNSET:
+                issue.assignee_id = assignee_id
+            if due_date is not _UNSET:
+                issue.due_date = due_date
+            if story_points is not _UNSET:
+                issue.story_points = story_points
+            if tag_ids is not _UNSET:
+                # Replace all tags: delete existing, add new
+                issue.tags.clear()
+                await self.session.flush()
+                if tag_ids:
+                    for tag_id in tag_ids:
+                        issue_tag = IssueTag(issue_id=issue.id, tag_id=tag_id)
+                        self.session.add(issue_tag)
+
+            await self.session.flush()
+            await self.session.refresh(
+                issue, attribute_names=["status", "priority", "tags"]
             )
-            return result.scalar_one_or_none()
+            return issue
+        except IntegrityError as e:
+            await self.session.rollback()
+            raise DatabaseIntegrityException(detail=str(e.orig)) from e
         except OperationalError as e:
+            await self.session.rollback()
             raise DatabaseConnectionException(detail=str(e.orig)) from e
         except SQLAlchemyError as e:
+            await self.session.rollback()
             raise DatabaseException(detail=str(e)) from e
 
-    async def get_priority_by_code(self, code: str) -> IssuePriority | None:
+    async def soft_delete(self, issue: Issue) -> Issue:
         try:
-            result = await self.session.execute(
-                select(IssuePriority).where(IssuePriority.code == code)
-            )
-            return result.scalar_one_or_none()
+            issue.is_deleted = True
+            await self.session.flush()
+            await self.session.refresh(issue)
+            return issue
         except OperationalError as e:
+            await self.session.rollback()
             raise DatabaseConnectionException(detail=str(e.orig)) from e
         except SQLAlchemyError as e:
+            await self.session.rollback()
             raise DatabaseException(detail=str(e)) from e
