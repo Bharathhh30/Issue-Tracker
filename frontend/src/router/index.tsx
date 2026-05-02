@@ -8,13 +8,11 @@ import ProfilePage from "@/pages/profile/ProfilePage";
 import HomePage from "@/pages/projects/HomePage";
 import ProjectDetailPage from "@/pages/projects/ProjectDetailPage";
 import SecuritySettingsPage from "@/pages/settings/SecuritySettingsPage";
-import { Navigate, createBrowserRouter } from "react-router-dom";
+import { createBrowserRouter } from "react-router-dom";
 import AuthGuard from "./AuthGuard";
+import GuestGuard from "./GuestGuard";
 
 export const router = createBrowserRouter([
-  // ── Root redirect to login ──
-  { path: "/", element: <Navigate to="/login" replace /> },
-
   // ── Protected routes ──
   {
     path: "/",
@@ -33,11 +31,16 @@ export const router = createBrowserRouter([
   },
 
   // ── Public routes (auth) ──
-  { path: "/login", element: <LoginPage /> },
-  { path: "/register", element: <RegisterPage /> },
-  { path: "/forgot-password", element: <ForgotPasswordPage /> },
-  { path: "/reset-password", element: <ResetPasswordPage /> },
-  { path: "/mfa-challenge", element: <MfaChallengePage /> },
+  {
+    element: <GuestGuard />,
+    children: [
+      { path: "/login", element: <LoginPage /> },
+      { path: "/register", element: <RegisterPage /> },
+      { path: "/forgot-password", element: <ForgotPasswordPage /> },
+      { path: "/reset-password", element: <ResetPasswordPage /> },
+      { path: "/mfa-challenge", element: <MfaChallengePage /> },
+    ],
+  },
 
   // ── 404 ──
   {
