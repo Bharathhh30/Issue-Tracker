@@ -10,7 +10,7 @@ from app.exceptions import (
     ProjectNotFoundException,
 )
 from app.models.issue import Issue
-from app.repositories.issue_repo import IssueRepository
+from app.repositories.issue_repo import _UNSET, IssueRepository
 from app.repositories.member_repo import MemberRepository
 from app.repositories.project_repo import ProjectRepository
 from app.services.key_gen import generate_issue_key
@@ -31,13 +31,14 @@ async def _require_write_permission(
     member_repo: MemberRepository,
     project_id: uuid.UUID,
     user_id: uuid.UUID,
+    action: str = "create_issue",
 ) -> None:
     """Raise 403 if the user's role does not have can_write_issues."""
     member = await member_repo.get_member(project_id, user_id)
     if not member:
         raise ProjectNotFoundException(str(project_id))
     if not member.role.can_write_issues:
-        raise InsufficientPermissionException(action="create_issue")
+        raise InsufficientPermissionException(action=action)
 
 
 async def create_issue(
@@ -63,7 +64,9 @@ async def create_issue(
         raise ProjectNotFoundException(str(project_id))
 
     # Verify user has write permission
-    await _require_write_permission(member_repo, project_id, reporter_id)
+    await _require_write_permission(
+        member_repo, project_id, reporter_id, action="create_issue"
+    )
 
     # Create the issue
     issue = await issue_repo.create(
@@ -137,16 +140,14 @@ async def update_issue(
     issue_id: uuid.UUID,
     user_id: uuid.UUID,
     title: str | None = None,
-    description=None,
+    description: str | None = _UNSET,
     status_id: uuid.UUID | None = None,
     priority_id: uuid.UUID | None = None,
-    assignee_id=None,
-    due_date=None,
-    story_points=None,
-    tag_ids=None,
+    assignee_id: uuid.UUID | None = _UNSET,
+    due_date: date | None = _UNSET,
+    story_points: int | None = _UNSET,
+    tag_ids: list[uuid.UUID] | None = _UNSET,
 ) -> Issue:
-    from app.repositories.issue_repo import _UNSET
-
     member_repo = MemberRepository(session)
     issue_repo = IssueRepository(session)
 
@@ -156,19 +157,21 @@ async def update_issue(
         raise IssueNotFoundException(str(issue_id))
 
     # Verify user has write permission on the issue's project
-    await _require_write_permission(member_repo, issue.project_id, user_id)
+    await _require_write_permission(
+        member_repo, issue.project_id, user_id, action="update_issue"
+    )
 
     # Update the issue (only fields that were provided)
     updated_issue = await issue_repo.update(
         issue,
         title=title,
-        description=description if description is not _UNSET else _UNSET,
+        description=description,
         status_id=status_id,
         priority_id=priority_id,
-        assignee_id=assignee_id if assignee_id is not _UNSET else _UNSET,
-        due_date=due_date if due_date is not _UNSET else _UNSET,
-        story_points=story_points if story_points is not _UNSET else _UNSET,
-        tag_ids=tag_ids if tag_ids is not _UNSET else _UNSET,
+        assignee_id=assignee_id,
+        due_date=due_date,
+        story_points=story_points,
+        tag_ids=tag_ids,
     )
 
     try:
@@ -195,7 +198,9 @@ async def delete_issue(
         raise IssueNotFoundException(str(issue_id))
 
     # Verify user has write permission on the issue's project
-    await _require_write_permission(member_repo, issue.project_id, user_id)
+    await _require_write_permission(
+        member_repo, issue.project_id, user_id, action="delete_issue"
+    )
 
     # Soft-delete
     await issue_repo.soft_delete(issue)
