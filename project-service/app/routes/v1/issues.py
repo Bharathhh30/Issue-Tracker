@@ -1,6 +1,7 @@
 import uuid
 
 from fastapi import APIRouter, Depends, Query, status
+from fastapi.responses import Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import get_db
@@ -124,7 +125,7 @@ async def delete_issue(
     issue_id: uuid.UUID,
     user: CurrentUser = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
-) -> None:
+) -> Response:
     """Soft-delete an issue by its UUID.
 
     Requires the caller to be a project member with `can_write_issues` permission.
@@ -132,3 +133,4 @@ async def delete_issue(
     403 if user lacks write permission.
     """
     await issue_service.delete_issue(session, issue_id, user.id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
