@@ -6,6 +6,7 @@ import type {
   RegisterPayload,
   ResetPasswordPayload,
   User,
+  UserProfile,
 } from "@/types/auth";
 
 export const authService = {
@@ -42,4 +43,9 @@ export const authService = {
   logout: async () => {
     await apiClient.post("/api/v1/auth/logout");
   },
+};
+
+export const getUser = async (userId: string): Promise<UserProfile> => {
+  const { data } = await apiClient.get<UserProfile>(`/internal/users/${userId}`);
+  return data;
 };

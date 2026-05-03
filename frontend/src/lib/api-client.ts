@@ -63,6 +63,10 @@ apiClient.interceptors.response.use(
         return new Promise<string>((resolve, reject) => {
           pendingQueue.push({ resolve, reject });
         }).then((newToken) => {
+          // Ensure headers object exists before setting Authorization
+          if (!original.headers) {
+            original.headers = {};
+          }
           original.headers.Authorization = `Bearer ${newToken}`;
           return apiClient(original);
         });
@@ -74,17 +78,27 @@ apiClient.interceptors.response.use(
       try {
         const { data } = await apiClient.post<{ access_token: string }>("/api/v1/auth/refresh");
         const newToken = data.access_token;
-        useAuthStore.getState().setAccessToken(newToken);
+        // Ensure headers object exists before setting Authorization
+        if (!original.headers) {
+          original.headers = {};
+        }
         original.headers.Authorization = `Bearer ${newToken}`;
+
         flushQueue(null, newToken);
         return apiClient(original);
       } catch (refreshError) {
         flushQueue(refreshError, null);
         useAuthStore.getState().clearAuth();
-        if (
-          !window.location.pathname.includes("/login") &&
-          !window.location.pathname.includes("/register")
-        ) {
+
+        // Only redirect if not already on auth pages
+        const isOnAuthPage =
+          window.location.pathname.includes("/login") ||
+          window.location.pathname.includes("/register") ||
+          window.location.pathname.includes("/forgot-password") ||
+          window.location.pathname.includes("/reset-password") ||
+          window.location.pathname.includes("/mfa-challenge");
+
+        if (!isOnAuthPage) {
           window.location.href = "/login";
         }
         return Promise.reject(refreshError);

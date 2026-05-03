@@ -1,4 +1,5 @@
 import PageWrapper from "@/components/motion/PageWrapper";
+import CreateIssueDialog from "@/components/projects/CreateIssueDialog";
 import EditProjectDialog from "@/components/projects/EditProjectDialog";
 import {
   AlertDialog,
@@ -10,12 +11,26 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useDeleteProject } from "@/hooks/useDeleteProject";
+import { useIssues } from "@/hooks/useIssues";
 import { useProject } from "@/hooks/useProject";
-import { AlertCircle, Edit, Folder, Loader2, Trash2 } from "lucide-react";
+import { useUser } from "@/hooks/useUser";
+import {
+  AlertCircle,
+  ArrowLeft,
+  CircleDot,
+  Edit,
+  Loader2,
+  Plus,
+  Settings,
+  Trash2,
+  Users,
+} from "lucide-react";
 import { useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 
 interface ProjectDetailPageParams extends Record<string, string | undefined> {
@@ -26,8 +41,11 @@ const ProjectDetailPage = () => {
   const { projectId } = useParams<ProjectDetailPageParams>();
   const navigate = useNavigate();
   const { data: project, isLoading, isError, error, refetch } = useProject(projectId || "");
+  const { data: owner } = useUser(project?.owner_id ?? "");
+  const { data: issues = [], isLoading: issuesLoading } = useIssues(projectId);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [createIssueOpen, setCreateIssueOpen] = useState(false);
 
   const deleteProject = useDeleteProject({
     onSuccess: () => {
@@ -104,49 +122,178 @@ const ProjectDetailPage = () => {
   return (
     <PageWrapper>
       <div className="space-y-8">
-        {/* Header */}
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <Folder className="size-8 text-muted-foreground" />
-            <div>
-              <h1 className="text-2xl font-semibold text-foreground">Project Detail</h1>
-              <p className="text-sm text-muted-foreground">
-                Raw API Response for Project ID: <span className="font-mono">{projectId}</span>
-              </p>
-            </div>
-          </div>
+        {/* Page Header */}
+        <div className="space-y-6">
+          {/* Back link */}
+          <Link
+            to="/"
+            className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
+          >
+            <ArrowLeft className="size-4" />
+            Projects
+          </Link>
 
-          {project && (
-            <div className="flex items-center gap-2">
-              <Button
-                onClick={() => setEditDialogOpen(true)}
-                variant="outline"
-                size="sm"
-                className="flex items-center gap-2"
-              >
-                <Edit className="size-4" />
-                Edit Project
-              </Button>
-              <Button
-                onClick={() => setDeleteDialogOpen(true)}
-                variant="destructive"
-                size="sm"
-                className="flex items-center gap-2"
-              >
-                <Trash2 className="size-4" />
-                Delete Project
-              </Button>
+          {/* Project name and actions */}
+          <div className="flex items-start justify-between">
+            <div className="space-y-3">
+              <h1 className="font-display text-4xl font-normal text-foreground">{project?.name}</h1>
+
+              {/* Meta row */}
+              <div className="flex items-center gap-2 flex-wrap text-sm text-muted-foreground mt-1">
+                <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400 font-mono text-xs">
+                  {project?.key_prefix}
+                </Badge>
+                <span>·</span>
+                <span>
+                  Created by:{" "}
+                  {owner?.display_name ?? owner?.username ?? `${project?.owner_id?.slice(0, 8)}...`}
+                </span>
+                <span>·</span>
+                <span>
+                  Created:{" "}
+                  {project?.created_at &&
+                    new Date(project.created_at).toLocaleDateString("en-US", {
+                      year: "numeric",
+                      month: "long",
+                      day: "numeric",
+                    })}
+                </span>
+                <span>·</span>
+                <span>Issues: {project?.issue_seq}</span>
+              </div>
             </div>
+
+            {project && (
+              <div className="flex items-center gap-2">
+                <Button
+                  onClick={() => setEditDialogOpen(true)}
+                  variant="outline"
+                  size="sm"
+                  className="flex items-center gap-2"
+                >
+                  <Edit className="size-4" />
+                  Edit
+                </Button>
+                <Button
+                  onClick={() => setDeleteDialogOpen(true)}
+                  variant="destructive"
+                  size="sm"
+                  className="flex items-center gap-2"
+                >
+                  <Trash2 className="size-4" />
+                  Delete
+                </Button>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Description Card */}
+        <div className="bg-muted/30 rounded-lg border p-4">
+          {project?.description ? (
+            <p className="text-sm text-foreground leading-relaxed">{project.description}</p>
+          ) : (
+            <p className="text-sm text-muted-foreground italic">No description provided.</p>
           )}
         </div>
 
-        {/* Raw JSON Display */}
-        <div className="bg-muted/30 rounded-lg border p-6">
-          <h2 className="text-lg font-semibold text-foreground mb-4">Raw Project Data</h2>
-          <pre className="text-sm text-muted-foreground overflow-auto whitespace-pre-wrap font-mono">
-            {JSON.stringify(project, null, 2)}
-          </pre>
-        </div>
+        {/* Tabs */}
+        <Tabs defaultValue="issues" className="space-y-6">
+          <TabsList className="grid w-full grid-cols-3 max-w-md">
+            <TabsTrigger value="issues">Issues</TabsTrigger>
+            <TabsTrigger value="members">Members</TabsTrigger>
+            <TabsTrigger value="settings">Settings</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="issues" className="mt-4">
+            <div className="flex items-center justify-between mb-4">
+              <p className="text-sm text-muted-foreground">
+                {issues.length} {issues.length === 1 ? "issue" : "issues"}
+              </p>
+              <Button
+                size="sm"
+                className="bg-primary text-primary-foreground hover:bg-primary/90"
+                onClick={() => setCreateIssueOpen(true)}
+              >
+                <Plus className="size-4 mr-2" />
+                Create Issue
+              </Button>
+            </div>
+
+            {issuesLoading ? (
+              <div className="flex items-center justify-center py-12">
+                <Loader2 className="size-6 animate-spin text-muted-foreground" />
+              </div>
+            ) : issues.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-16 text-center space-y-3">
+                <CircleDot className="size-10 text-muted-foreground/40" />
+                <p className="text-sm font-medium text-muted-foreground">No issues yet</p>
+                <p className="text-xs text-muted-foreground/70">
+                  Create the first issue to get started
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {issues.map((issue) => (
+                  <div
+                    key={issue.id}
+                    className="flex items-center gap-3 p-3 rounded-lg border bg-card hover:bg-muted/40 cursor-pointer transition-colors"
+                  >
+                    <span
+                      className="size-2 rounded-full shrink-0"
+                      style={{ backgroundColor: issue.priority.color_hex }}
+                    />
+                    <span className="font-mono text-xs text-muted-foreground shrink-0">
+                      {issue.issue_key ?? "—"}
+                    </span>
+                    <span className="text-sm font-medium flex-1 truncate">{issue.title}</span>
+                    <span className="text-xs text-muted-foreground shrink-0">
+                      {issue.status.label}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </TabsContent>
+
+          <TabsContent value="members" className="space-y-6">
+            <h2 className="text-lg font-semibold text-foreground">Members</h2>
+
+            {/* Empty state */}
+            <div className="flex flex-col items-center justify-center py-16 text-center space-y-6">
+              <div className="flex justify-center">
+                <Users className="size-12 text-muted-foreground" />
+              </div>
+              <div className="space-y-2">
+                <h3 className="text-base font-semibold text-foreground">
+                  Members management coming soon
+                </h3>
+                <p className="text-sm text-muted-foreground max-w-md">
+                  Team collaboration features will be available in a future update.
+                </p>
+              </div>
+            </div>
+          </TabsContent>
+
+          <TabsContent value="settings" className="space-y-6">
+            <h2 className="text-lg font-semibold text-foreground">Settings</h2>
+
+            {/* Empty state */}
+            <div className="flex flex-col items-center justify-center py-16 text-center space-y-6">
+              <div className="flex justify-center">
+                <Settings className="size-12 text-muted-foreground" />
+              </div>
+              <div className="space-y-2">
+                <h3 className="text-base font-semibold text-foreground">
+                  Project settings coming soon
+                </h3>
+                <p className="text-sm text-muted-foreground max-w-md">
+                  Advanced project configuration options will be available in a future update.
+                </p>
+              </div>
+            </div>
+          </TabsContent>
+        </Tabs>
       </div>
 
       {/* Edit Project Dialog */}
@@ -189,6 +336,18 @@ const ProjectDetailPage = () => {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Create Issue Dialog */}
+      {project && (
+        <CreateIssueDialog
+          open={createIssueOpen}
+          onOpenChange={setCreateIssueOpen}
+          projectId={projectId}
+          onIssueCreated={(issue) => {
+            toast.success(`Issue "${issue.title}" created`);
+          }}
+        />
+      )}
     </PageWrapper>
   );
 };
