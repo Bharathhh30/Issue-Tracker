@@ -18,7 +18,7 @@ import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 
-interface ProjectDetailPageParams {
+interface ProjectDetailPageParams extends Record<string, string | undefined> {
   projectId: string;
 }
 
