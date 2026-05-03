@@ -1,4 +1,5 @@
 import PageWrapper from "@/components/motion/PageWrapper";
+import CreateIssueDialog from "@/components/projects/CreateIssueDialog";
 import EditProjectDialog from "@/components/projects/EditProjectDialog";
 import {
   AlertDialog,
@@ -14,6 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useDeleteProject } from "@/hooks/useDeleteProject";
+import { useIssues } from "@/hooks/useIssues";
 import { useProject } from "@/hooks/useProject";
 import { useUser } from "@/hooks/useUser";
 import {
@@ -23,6 +25,7 @@ import {
   Edit,
   FileQuestion,
   Loader2,
+  Plus,
   Settings,
   Trash2,
   Users,
@@ -30,6 +33,7 @@ import {
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
+import type { Issue } from "@/types/issue";
 
 interface ProjectDetailPageParams extends Record<string, string | undefined> {
   projectId: string;
@@ -40,8 +44,10 @@ const ProjectDetailPage = () => {
   const navigate = useNavigate();
   const { data: project, isLoading, isError, error, refetch } = useProject(projectId || "");
   const { data: owner } = useUser(project?.owner_id ?? "");
+  const { data: issues = [], isLoading: issuesLoading } = useIssues(projectId);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [createIssueOpen, setCreateIssueOpen] = useState(false);
 
   const deleteProject = useDeleteProject({
     onSuccess: () => {
@@ -201,29 +207,51 @@ const ProjectDetailPage = () => {
             <TabsTrigger value="settings">Settings</TabsTrigger>
           </TabsList>
 
-          <TabsContent value="issues" className="space-y-6">
-            {/* Toolbar */}
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-semibold text-foreground">Issues</h2>
-              <Button disabled className="flex items-center gap-2">
-                <CircleDot className="size-4" />
+          <TabsContent value="issues" className="mt-4">
+            <div className="flex items-center justify-between mb-4">
+              <p className="text-sm text-muted-foreground">
+                {issues.length} {issues.length === 1 ? "issue" : "issues"}
+              </p>
+              <Button
+                size="sm"
+                className="bg-primary text-primary-foreground hover:bg-primary/90"
+                onClick={() => setCreateIssueOpen(true)}
+              >
+                <Plus className="size-4 mr-2" />
                 Create Issue
-                <span className="sr-only">Coming soon</span>
               </Button>
             </div>
 
-            {/* Empty state */}
-            <div className="flex flex-col items-center justify-center py-16 text-center space-y-6">
-              <div className="flex justify-center">
-                <FileQuestion className="size-12 text-muted-foreground" />
+            {issuesLoading ? (
+              <div className="flex items-center justify-center py-12">
+                <Loader2 className="size-6 animate-spin text-muted-foreground" />
               </div>
+            ) : issues.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-16 text-center space-y-3">
+                <CircleDot className="size-10 text-muted-foreground/40" />
+                <p className="text-sm font-medium text-muted-foreground">No issues yet</p>
+                <p className="text-xs text-muted-foreground/70">Create the first issue to get started</p>
+              </div>
+            ) : (
               <div className="space-y-2">
-                <h3 className="text-base font-semibold text-foreground">No issues yet</h3>
-                <p className="text-sm text-muted-foreground max-w-md">
-                  Create the first issue to get started tracking work for this project.
-                </p>
+                {issues.map((issue) => (
+                  <div
+                    key={issue.id}
+                    className="flex items-center gap-3 p-3 rounded-lg border bg-card hover:bg-muted/40 cursor-pointer transition-colors"
+                  >
+                    <span
+                      className="size-2 rounded-full shrink-0"
+                      style={{ backgroundColor: issue.priority.color_hex }}
+                    />
+                    <span className="font-mono text-xs text-muted-foreground shrink-0">
+                      {issue.issue_key ?? "—"}
+                    </span>
+                    <span className="text-sm font-medium flex-1 truncate">{issue.title}</span>
+                    <span className="text-xs text-muted-foreground shrink-0">{issue.status.label}</span>
+                  </div>
+                ))}
               </div>
-            </div>
+            )}
           </TabsContent>
 
           <TabsContent value="members" className="space-y-6">
@@ -306,6 +334,18 @@ const ProjectDetailPage = () => {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Create Issue Dialog */}
+      {project && (
+        <CreateIssueDialog
+          open={createIssueOpen}
+          onOpenChange={setCreateIssueOpen}
+          projectId={projectId}
+          onIssueCreated={(issue) => {
+            toast.success(`Issue "${issue.title}" created`);
+          }}
+        />
+      )}
     </PageWrapper>
   );
 };
