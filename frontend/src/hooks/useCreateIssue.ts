@@ -1,7 +1,7 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/queryKeys";
 import { issueService } from "@/services/issue.service";
 import type { CreateIssuePayload, Issue } from "@/types/issue";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 interface UseCreateIssueOptions {
   onSuccess?: (issue: Issue) => void;

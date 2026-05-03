@@ -1,5 +1,11 @@
 import { apiClient } from "@/lib/api-client";
-import type { CreateIssuePayload, Issue, IssueListItem, IssuePriorityLookup, IssueStatusLookup } from "@/types/issue";
+import type {
+  CreateIssuePayload,
+  Issue,
+  IssueListItem,
+  IssuePriorityLookup,
+  IssueStatusLookup,
+} from "@/types/issue";
 
 export const issueService = {
   async listStatuses(): Promise<IssueStatusLookup[]> {
@@ -8,7 +14,9 @@ export const issueService = {
   },
 
   async listPriorities(): Promise<IssuePriorityLookup[]> {
-    const { data } = await apiClient.get<{ data: IssuePriorityLookup[] }>("/api/v1/issues/priorities");
+    const { data } = await apiClient.get<{ data: IssuePriorityLookup[] }>(
+      "/api/v1/issues/priorities"
+    );
     return data.data;
   },
 

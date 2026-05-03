@@ -23,7 +23,6 @@ import {
   ArrowLeft,
   CircleDot,
   Edit,
-  FileQuestion,
   Loader2,
   Plus,
   Settings,
@@ -33,7 +32,6 @@ import {
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
-import type { Issue } from "@/types/issue";
 
 interface ProjectDetailPageParams extends Record<string, string | undefined> {
   projectId: string;
@@ -230,7 +228,9 @@ const ProjectDetailPage = () => {
               <div className="flex flex-col items-center justify-center py-16 text-center space-y-3">
                 <CircleDot className="size-10 text-muted-foreground/40" />
                 <p className="text-sm font-medium text-muted-foreground">No issues yet</p>
-                <p className="text-xs text-muted-foreground/70">Create the first issue to get started</p>
+                <p className="text-xs text-muted-foreground/70">
+                  Create the first issue to get started
+                </p>
               </div>
             ) : (
               <div className="space-y-2">
@@ -247,7 +247,9 @@ const ProjectDetailPage = () => {
                       {issue.issue_key ?? "—"}
                     </span>
                     <span className="text-sm font-medium flex-1 truncate">{issue.title}</span>
-                    <span className="text-xs text-muted-foreground shrink-0">{issue.status.label}</span>
+                    <span className="text-xs text-muted-foreground shrink-0">
+                      {issue.status.label}
+                    </span>
                   </div>
                 ))}
               </div>
