@@ -135,6 +135,44 @@ async def list_issues_by_project(
     return await issue_repo.get_by_project(project_id)
 
 
+async def list_issues_filtered(
+    session: AsyncSession,
+    project_id: uuid.UUID,
+    user_id: uuid.UUID,
+    *,
+    status_id: uuid.UUID | None = None,
+    priority_id: uuid.UUID | None = None,
+    assignee_id: uuid.UUID | None = None,
+    search: str | None = None,
+    limit: int = 20,
+    offset: int = 0,
+) -> tuple[list[Issue], int]:
+    """Return (issues, total_count) with optional filters and pagination.
+
+    Verifies project existence and caller membership before querying.
+    Enrichment (usernames) is handled by the route layer via resolve_usernames.
+    """
+    project_repo = ProjectRepository(session)
+    member_repo = MemberRepository(session)
+    issue_repo = IssueRepository(session)
+
+    project = await project_repo.get_by_id(project_id)
+    if not project or project.is_deleted:
+        raise ProjectNotFoundException(str(project_id))
+
+    await _require_membership(member_repo, project_id, user_id)
+
+    return await issue_repo.filter_by_project(
+        project_id,
+        status_id=status_id,
+        priority_id=priority_id,
+        assignee_id=assignee_id,
+        search=search,
+        limit=limit,
+        offset=offset,
+    )
+
+
 async def update_issue(
     session: AsyncSession,
     issue_id: uuid.UUID,
