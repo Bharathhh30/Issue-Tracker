@@ -6,6 +6,8 @@ export const queryKeys = {
   },
   issues: {
     all: ["issues"] as const,
+    statuses: () => ["issues", "statuses"] as const,
+    priorities: () => ["issues", "priorities"] as const,
     list: (projectId: string) => ["issues", "list", projectId] as const,
     detail: (id: string) => ["issues", "detail", id] as const,
   },
