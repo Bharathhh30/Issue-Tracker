@@ -18,3 +18,10 @@ class ErrorResponse(BaseModel):
 class DataResponse[T](BaseModel):
     data: T
     message: str = "Success"
+
+
+class PaginatedResponse[T](BaseModel):
+    data: list[T]
+    total: int
+    has_next: bool
+    message: str = "Success"

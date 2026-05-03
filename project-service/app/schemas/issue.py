@@ -96,7 +96,9 @@ class IssueResponse(BaseModel):
     status: IssueStatusResponse
     priority: IssuePriorityResponse
     assignee_id: uuid.UUID | None
+    assignee_username: str | None = None
     reporter_id: uuid.UUID
+    reporter_username: str | None = None
     due_date: date | None
     story_points: int | None
     tags: list[TagResponse] = []
@@ -128,7 +130,9 @@ class IssueListItem(BaseModel):
     status: IssueStatusResponse
     priority: IssuePriorityResponse
     assignee_id: uuid.UUID | None
+    assignee_username: str | None = None
     reporter_id: uuid.UUID
+    reporter_username: str | None = None
     due_date: date | None
     story_points: int | None
     tags: list[TagResponse] = []
