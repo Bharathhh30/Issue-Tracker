@@ -2,16 +2,46 @@ import uuid
 
 from fastapi import APIRouter, Depends, Query, status
 from fastapi.responses import Response
+from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import Settings, get_settings
 from app.db.session import get_db
 from app.dependencies.auth import CurrentUser, get_current_user
+from app.dependencies.issues import IssueFilterParams
+from app.redis.client import get_redis
 from app.repositories.issue_repo import _UNSET
 from app.schemas.issue import IssueCreate, IssueListItem, IssueResponse, IssueUpdate
-from app.schemas.response import DataResponse
+from app.schemas.response import DataResponse, PaginatedResponse
 from app.services import issue_service
+from app.services.user_enrichment import resolve_usernames
 
 router = APIRouter(prefix="/issues", tags=["issues"])
+
+
+def _collect_user_ids_from_issue(issue: IssueResponse) -> set[uuid.UUID]:
+    ids: set[uuid.UUID] = {issue.reporter_id}
+    if issue.assignee_id is not None:
+        ids.add(issue.assignee_id)
+    return ids
+
+
+async def _enrich_issue(
+    issue_data: IssueResponse,
+    redis: Redis,
+    settings: Settings,
+) -> IssueResponse:
+    """Resolve assignee + reporter usernames and patch them into the response."""
+    user_ids = _collect_user_ids_from_issue(issue_data)
+    usernames = await resolve_usernames(user_ids, redis, settings)
+    return issue_data.model_copy(
+        update={
+            "reporter_username": usernames.get(issue_data.reporter_id),
+            "assignee_username": usernames.get(issue_data.assignee_id)
+            if issue_data.assignee_id
+            else None,
+        }
+    )
 
 
 @router.post(
@@ -23,6 +53,8 @@ async def create_issue(
     body: IssueCreate,
     user: CurrentUser = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
+    redis: Redis = Depends(get_redis),
+    settings: Settings = Depends(get_settings),
 ) -> DataResponse[IssueResponse]:
     """Create a new issue in the specified project.
 
@@ -43,7 +75,9 @@ async def create_issue(
         story_points=body.story_points,
         tag_ids=body.tag_ids,
     )
-    return DataResponse(data=IssueResponse.model_validate(issue))
+    issue_out = IssueResponse.model_validate(issue)
+    issue_out = await _enrich_issue(issue_out, redis, settings)
+    return DataResponse(data=issue_out)
 
 
 @router.get(
@@ -54,6 +88,8 @@ async def get_issue(
     issue_id: uuid.UUID,
     user: CurrentUser = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
+    redis: Redis = Depends(get_redis),
+    settings: Settings = Depends(get_settings),
 ) -> DataResponse[IssueResponse]:
     """Get a single issue by its UUID.
 
@@ -61,26 +97,76 @@ async def get_issue(
     Returns 404 if issue not found or user is not a project member.
     """
     issue = await issue_service.get_issue_by_id(session, issue_id, user.id)
-    return DataResponse(data=IssueResponse.model_validate(issue))
+    issue_out = IssueResponse.model_validate(issue)
+    issue_out = await _enrich_issue(issue_out, redis, settings)
+    return DataResponse(data=issue_out)
 
 
 @router.get(
     "",
-    response_model=DataResponse[list[IssueListItem]],
+    response_model=PaginatedResponse[IssueListItem],
 )
 async def list_issues(
     project_id: uuid.UUID = Query(..., description="The project to list issues for"),
+    filters: IssueFilterParams = Depends(),
     user: CurrentUser = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
-) -> DataResponse[list[IssueListItem]]:
-    """List all issues for a project.
+    redis: Redis = Depends(get_redis),
+    settings: Settings = Depends(get_settings),
+) -> PaginatedResponse[IssueListItem]:
+    """List issues for a project with optional filtering, search, and pagination.
 
-    Requires `project_id` as a query parameter.
-    Requires the caller to be a member of the project (any role).
-    Returns 404 if project not found or user is not a member.
+    Filter query params (all optional, combinable):
+    - `status_id`   — UUID of the status to filter by
+    - `priority_id` — UUID of the priority to filter by
+    - `assignee_id` — UUID of the assignee to filter by
+    - `search`      — case-insensitive LIKE across title and description
+
+    Pagination:
+    - `limit`  (1–100, default 20)
+    - `offset` (default 0)
+
+    Response includes `total` (matching count) and `has_next`.
     """
-    issues = await issue_service.list_issues_by_project(session, project_id, user.id)
-    return DataResponse(data=[IssueListItem.model_validate(i) for i in issues])
+    issues, total = await issue_service.list_issues_filtered(
+        session,
+        project_id=project_id,
+        user_id=user.id,
+        status_id=filters.status_id,
+        priority_id=filters.priority_id,
+        assignee_id=filters.assignee_id,
+        search=filters.search,
+        limit=filters.limit,
+        offset=filters.offset,
+    )
+
+    # Collect all unique user IDs across the page in one batch
+    all_user_ids: set[uuid.UUID] = set()
+    for issue in issues:
+        all_user_ids.add(issue.reporter_id)
+        if issue.assignee_id is not None:
+            all_user_ids.add(issue.assignee_id)
+
+    usernames = await resolve_usernames(all_user_ids, redis, settings)
+
+    items = []
+    for issue in issues:
+        item = IssueListItem.model_validate(issue)
+        item = item.model_copy(
+            update={
+                "reporter_username": usernames.get(issue.reporter_id),
+                "assignee_username": usernames.get(issue.assignee_id)
+                if issue.assignee_id
+                else None,
+            }
+        )
+        items.append(item)
+
+    return PaginatedResponse(
+        data=items,
+        total=total,
+        has_next=(filters.offset + filters.limit) < total,
+    )
 
 
 @router.patch(
@@ -92,6 +178,8 @@ async def update_issue(
     body: IssueUpdate,
     user: CurrentUser = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
+    redis: Redis = Depends(get_redis),
+    settings: Settings = Depends(get_settings),
 ) -> DataResponse[IssueResponse]:
     """Update an existing issue (partial update — only send changed fields).
 
@@ -114,7 +202,9 @@ async def update_issue(
         story_points=body.story_points if "story_points" in provided else _UNSET,
         tag_ids=body.tag_ids if "tag_ids" in provided else _UNSET,
     )
-    return DataResponse(data=IssueResponse.model_validate(issue))
+    issue_out = IssueResponse.model_validate(issue)
+    issue_out = await _enrich_issue(issue_out, redis, settings)
+    return DataResponse(data=issue_out)
 
 
 @router.delete(
