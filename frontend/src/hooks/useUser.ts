@@ -1,5 +1,5 @@
-import { getUser } from "@/services/auth.service";
 import { queryKeys } from "@/lib/queryKeys";
+import { getUser } from "@/services/auth.service";
 import { useQuery } from "@tanstack/react-query";
 
 export const useUser = (userId: string) => {
