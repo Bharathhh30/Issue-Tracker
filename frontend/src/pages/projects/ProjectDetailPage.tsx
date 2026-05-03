@@ -16,7 +16,17 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useDeleteProject } from "@/hooks/useDeleteProject";
 import { useProject } from "@/hooks/useProject";
 import { useUser } from "@/hooks/useUser";
-import { AlertCircle, ArrowLeft, CircleDot, Edit, FileQuestion, Loader2, Settings, Trash2, Users } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowLeft,
+  CircleDot,
+  Edit,
+  FileQuestion,
+  Loader2,
+  Settings,
+  Trash2,
+  Users,
+} from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -122,24 +132,27 @@ const ProjectDetailPage = () => {
           {/* Project name and actions */}
           <div className="flex items-start justify-between">
             <div className="space-y-3">
-              <h1 className="font-display text-4xl font-normal text-foreground">
-                {project?.name}
-              </h1>
-              
+              <h1 className="font-display text-4xl font-normal text-foreground">{project?.name}</h1>
+
               {/* Meta row */}
               <div className="flex items-center gap-2 flex-wrap text-sm text-muted-foreground mt-1">
                 <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400 font-mono text-xs">
                   {project?.key_prefix}
                 </Badge>
                 <span>·</span>
-                <span>Created by: {owner?.display_name ?? owner?.username ?? project?.owner_id?.slice(0, 8) + "..."}</span>
+                <span>
+                  Created by:{" "}
+                  {owner?.display_name ?? owner?.username ?? `${project?.owner_id?.slice(0, 8)}...`}
+                </span>
                 <span>·</span>
                 <span>
-                  Created: {project?.created_at && new Date(project.created_at).toLocaleDateString("en-US", { 
-                    year: "numeric", 
-                    month: "long", 
-                    day: "numeric" 
-                  })}
+                  Created:{" "}
+                  {project?.created_at &&
+                    new Date(project.created_at).toLocaleDateString("en-US", {
+                      year: "numeric",
+                      month: "long",
+                      day: "numeric",
+                    })}
                 </span>
                 <span>·</span>
                 <span>Issues: {project?.issue_seq}</span>
@@ -174,13 +187,9 @@ const ProjectDetailPage = () => {
         {/* Description Card */}
         <div className="bg-muted/30 rounded-lg border p-4">
           {project?.description ? (
-            <p className="text-sm text-foreground leading-relaxed">
-              {project.description}
-            </p>
+            <p className="text-sm text-foreground leading-relaxed">{project.description}</p>
           ) : (
-            <p className="text-sm text-muted-foreground italic">
-              No description provided.
-            </p>
+            <p className="text-sm text-muted-foreground italic">No description provided.</p>
           )}
         </div>
 
@@ -202,7 +211,7 @@ const ProjectDetailPage = () => {
                 <span className="sr-only">Coming soon</span>
               </Button>
             </div>
-            
+
             {/* Empty state */}
             <div className="flex flex-col items-center justify-center py-16 text-center space-y-6">
               <div className="flex justify-center">
@@ -219,14 +228,16 @@ const ProjectDetailPage = () => {
 
           <TabsContent value="members" className="space-y-6">
             <h2 className="text-lg font-semibold text-foreground">Members</h2>
-            
+
             {/* Empty state */}
             <div className="flex flex-col items-center justify-center py-16 text-center space-y-6">
               <div className="flex justify-center">
                 <Users className="size-12 text-muted-foreground" />
               </div>
               <div className="space-y-2">
-                <h3 className="text-base font-semibold text-foreground">Members management coming soon</h3>
+                <h3 className="text-base font-semibold text-foreground">
+                  Members management coming soon
+                </h3>
                 <p className="text-sm text-muted-foreground max-w-md">
                   Team collaboration features will be available in a future update.
                 </p>
@@ -236,14 +247,16 @@ const ProjectDetailPage = () => {
 
           <TabsContent value="settings" className="space-y-6">
             <h2 className="text-lg font-semibold text-foreground">Settings</h2>
-            
+
             {/* Empty state */}
             <div className="flex flex-col items-center justify-center py-16 text-center space-y-6">
               <div className="flex justify-center">
                 <Settings className="size-12 text-muted-foreground" />
               </div>
               <div className="space-y-2">
-                <h3 className="text-base font-semibold text-foreground">Project settings coming soon</h3>
+                <h3 className="text-base font-semibold text-foreground">
+                  Project settings coming soon
+                </h3>
                 <p className="text-sm text-muted-foreground max-w-md">
                   Advanced project configuration options will be available in a future update.
                 </p>
