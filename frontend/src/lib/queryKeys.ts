@@ -9,7 +9,11 @@ export const queryKeys = {
     list: (projectId: string) => ["issues", "list", projectId] as const,
     detail: (id: string) => ["issues", "detail", id] as const,
   },
+  auth: {
+    me: () => ["auth", "me"] as const,
+  },
   users: {
     me: ["users", "me"] as const,
+    detail: (id: string) => ["users", id] as const,
   },
 };
