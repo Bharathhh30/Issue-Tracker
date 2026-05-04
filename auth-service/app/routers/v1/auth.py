@@ -46,8 +46,8 @@ def _set_refresh_cookie(response: Response, token: str) -> None:
         key="refresh_token",
         value=token,
         httponly=True,
-        secure=False,  # Hardcoded for local dev visibility
-        samesite="lax",  # Hardcoded for local dev visibility
+        secure=False,
+        samesite="lax",
         max_age=_REFRESH_COOKIE_MAX_AGE,
         path="/",
     )
@@ -59,8 +59,8 @@ def _clear_refresh_cookie(response: Response) -> None:
         key="refresh_token",
         value="",
         httponly=True,
-        secure=False,  # Hardcoded for local dev visibility
-        samesite="lax",  # Hardcoded for local dev visibility
+        secure=False,
+        samesite="lax",
         max_age=0,  # immediate expiry
         path="/",
     )
