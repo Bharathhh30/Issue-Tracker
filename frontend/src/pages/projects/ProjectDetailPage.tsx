@@ -1,6 +1,7 @@
 import PageWrapper from "@/components/motion/PageWrapper";
 import CreateIssueDialog from "@/components/projects/CreateIssueDialog";
 import EditProjectDialog from "@/components/projects/EditProjectDialog";
+import MembersTab from "@/components/projects/MembersTab";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -27,7 +28,6 @@ import {
   Plus,
   Settings,
   Trash2,
-  Users,
 } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -259,22 +259,7 @@ const ProjectDetailPage = () => {
           </TabsContent>
 
           <TabsContent value="members" className="space-y-6">
-            <h2 className="text-lg font-semibold text-foreground">Members</h2>
-
-            {/* Empty state */}
-            <div className="flex flex-col items-center justify-center py-16 text-center space-y-6">
-              <div className="flex justify-center">
-                <Users className="size-12 text-muted-foreground" />
-              </div>
-              <div className="space-y-2">
-                <h3 className="text-base font-semibold text-foreground">
-                  Members management coming soon
-                </h3>
-                <p className="text-sm text-muted-foreground max-w-md">
-                  Team collaboration features will be available in a future update.
-                </p>
-              </div>
-            </div>
+            {projectId && <MembersTab projectId={projectId} />}
           </TabsContent>
 
           <TabsContent value="settings" className="space-y-6">
