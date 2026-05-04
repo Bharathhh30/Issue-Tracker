@@ -13,6 +13,7 @@ import uuid
 from typing import Any
 
 from fastapi import APIRouter, Depends, status
+from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import get_db
@@ -81,6 +82,9 @@ async def verify_setup_mfa(
     )
 
 
+_REFRESH_COOKIE_MAX_AGE = 7 * 24 * 3600  # 7 days in seconds
+
+
 @mfa_router.post(
     "/challenge",
     status_code=status.HTTP_200_OK,
@@ -89,23 +93,37 @@ async def mfa_challenge(
     data: MFAChallengeRequest,
     session: AsyncSession = Depends(get_db),
     redis: Any = Depends(get_redis),
-) -> dict:
+):
     """Complete login by submitting the TOTP code and MFA session token.
 
     Called after POST /auth/login returns 202 (mfa_required=true).
-    Returns a JWT access token on success.
+    Returns a JWT access token on success and sets refresh_token cookie.
 
     Raises:
         401 — session expired/invalid or token mismatch
         400 — invalid TOTP code
         429 — too many attempts
     """
-    return await mfa_service.complete_mfa_challenge(
+    result = await mfa_service.complete_mfa_challenge(
         mfa_session_token=data.mfa_session_token,
         code=data.code,
         session=session,
         redis=redis,
     )
+
+    raw_refresh = result.pop("refresh_token")
+
+    response = JSONResponse(content=result)
+    response.set_cookie(
+        key="refresh_token",
+        value=raw_refresh,
+        httponly=True,
+        secure=False,
+        samesite="lax",
+        max_age=_REFRESH_COOKIE_MAX_AGE,
+        path="/",
+    )
+    return response
 
 
 @mfa_router.post(
