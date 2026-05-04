@@ -1,20 +1,27 @@
 import uuid
 
 from fastapi import APIRouter, Depends, Response, status
+from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import Settings, get_settings
 from app.db.session import get_db
 from app.dependencies.auth import CurrentUser, get_current_user
+from app.redis.client import get_redis
 from app.schemas.project import (
     AddMemberRequest,
     ProjectCreate,
     ProjectListResponse,
     ProjectMemberResponse,
     ProjectResponse,
+    ProjectRoleResponse,
+    ProjectSummaryResponse,
     ProjectUpdate,
+    UserProjectsResponse,
 )
 from app.schemas.response import DataResponse
 from app.services import project_service
+from app.services.user_enrichment import resolve_usernames
 
 router = APIRouter(prefix="/projects", tags=["projects"])
 
@@ -51,6 +58,50 @@ async def list_projects(
     """List all projects owned by the authenticated user."""
     projects = await project_service.list_user_projects(session, user.id)
     return DataResponse(data=[ProjectListResponse.model_validate(p) for p in projects])
+
+
+@router.get(
+    "/me",
+    response_model=DataResponse[UserProjectsResponse],
+)
+async def get_my_projects(
+    user: CurrentUser = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+    redis: Redis = Depends(get_redis),
+    settings: Settings = Depends(get_settings),
+) -> DataResponse[UserProjectsResponse]:
+    """Return all non-deleted projects the authenticated user belongs to.
+
+    Response shape:
+    - `pm_projects`     — projects where caller is PROJECT_MANAGER
+    - `member_projects` — projects where caller is a member but not PM
+
+    Each project entry includes id, name, description, created_at, owner_id,
+    and owner_name (resolved from auth-service via Redis cache).
+    """
+    result = await project_service.get_projects_for_user(session, user.id)
+
+    all_projects = result.pm_projects + result.member_projects
+    # Include the caller's own ID so we can resolve their username in the same batch.
+    ids_to_resolve = {p.owner_id for p in all_projects} | {user.id}
+    resolved = await resolve_usernames(ids_to_resolve, redis, settings)
+
+    def _build(projects: list) -> list[ProjectSummaryResponse]:
+        return [
+            ProjectSummaryResponse.model_validate(p).model_copy(
+                update={"owner_name": resolved.get(p.owner_id)}
+            )
+            for p in projects
+        ]
+
+    return DataResponse(
+        data=UserProjectsResponse(
+            user_id=user.id,
+            username=resolved.get(user.id),
+            pm_projects=_build(result.pm_projects),
+            member_projects=_build(result.member_projects),
+        )
+    )
 
 
 @router.get(
@@ -104,6 +155,23 @@ async def delete_project(
     """
     await project_service.delete_project(session, project_id, user.id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get(
+    "/{project_id}/roles",
+    response_model=DataResponse[list[ProjectRoleResponse]],
+)
+async def get_project_roles(
+    project_id: uuid.UUID,
+    user: CurrentUser = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+) -> DataResponse[list[ProjectRoleResponse]]:
+    """Return the global PROJECT_MANAGER role and all project-scoped roles.
+
+    Caller must be a member of the project (any role). Returns 404 otherwise.
+    """
+    roles = await project_service.get_roles_for_project(session, project_id, user.id)
+    return DataResponse(data=[ProjectRoleResponse.model_validate(r) for r in roles])
 
 
 @router.post(

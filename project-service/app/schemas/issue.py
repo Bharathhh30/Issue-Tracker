@@ -27,6 +27,27 @@ class IssuePriorityResponse(BaseModel):
     color_hex: str
 
 
+# Full-detail schemas for the lookup list endpoints
+class IssueStatusDetail(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    code: str
+    label: str
+    is_terminal: bool
+    sort_order: int
+
+
+class IssuePriorityDetail(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    code: str
+    label: str
+    sort_order: int
+    color_hex: str
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # Request schemas
 # ─────────────────────────────────────────────────────────────────────────────
