@@ -71,7 +71,8 @@ export interface UpdateIssuePayload {
   assignee_id?: string | null;
   due_date?: string | null;
   story_points?: number | null;
-  tag_ids?: string[] | null;
+  existing_tag_ids?: string[];
+  new_tags?: NewTag[];
 }
 
 export interface IssueFilters {
