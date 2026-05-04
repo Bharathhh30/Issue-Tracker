@@ -64,9 +64,8 @@ class AddMemberRequest(BaseModel):
     role_id: uuid.UUID
 
 
-# ─────────────────────────────────────────────────────────────────────────────
-# User projects response
-# ─────────────────────────────────────────────────────────────────────────────
+class UpdateMemberRoleRequest(BaseModel):
+    role_id: uuid.UUID
 
 
 class ProjectSummaryResponse(BaseModel):
