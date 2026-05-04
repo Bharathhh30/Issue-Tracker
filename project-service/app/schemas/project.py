@@ -68,6 +68,11 @@ class UpdateMemberRoleRequest(BaseModel):
     role_id: uuid.UUID
 
 
+# ─────────────────────────────────────────────────────────────────────────────
+# User projects response
+# ─────────────────────────────────────────────────────────────────────────────
+
+
 class ProjectSummaryResponse(BaseModel):
     """Project data embedded inside the user-projects response."""
 
