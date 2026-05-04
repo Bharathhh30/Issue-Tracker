@@ -4,6 +4,8 @@ import type {
   DataResponse,
   Project,
   ProjectListItem,
+  ProjectMember,
+  ProjectRole,
   UpdateProjectPayload,
 } from "@/types/project";
 
@@ -33,5 +35,38 @@ export const projectService = {
 
   remove: async (projectId: string): Promise<void> => {
     await apiClient.delete(`/api/v1/projects/${projectId}`);
+  },
+
+  getMembers: async (projectId: string): Promise<ProjectMember[]> => {
+    const { data } = await apiClient.get<DataResponse<ProjectMember[]>>(
+      `/api/v1/projects/${projectId}/members`
+    );
+    return data.data;
+  },
+
+  addMember: async (projectId: string, userId: string, roleId: string): Promise<ProjectMember> => {
+    const { data } = await apiClient.post<DataResponse<ProjectMember>>(
+      `/api/v1/projects/${projectId}/members`,
+      { user_id: userId, role_id: roleId }
+    );
+    return data.data;
+  },
+
+  getRoles: async (projectId: string): Promise<ProjectRole[]> => {
+    const { data } = await apiClient.get<DataResponse<ProjectRole[]>>(
+      `/api/v1/projects/${projectId}/roles`
+    );
+    return data.data;
+  },
+
+  createRole: async (
+    projectId: string,
+    payload: { code: string; label: string }
+  ): Promise<ProjectRole> => {
+    const { data } = await apiClient.post<DataResponse<ProjectRole>>(
+      `/api/v1/projects/${projectId}/roles`,
+      payload
+    );
+    return data.data;
   },
 };

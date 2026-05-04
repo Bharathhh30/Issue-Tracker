@@ -31,6 +31,20 @@ export interface UpdateProjectPayload {
   description?: string;
 }
 
+export interface ProjectRole {
+  id: string;
+  code: string;
+  label: string;
+  project_id: string | null;
+}
+
+export interface ProjectMember {
+  id: string;
+  user_id: string;
+  role: ProjectRole;
+  joined_at: string;
+}
+
 // Backend response wrappers
 export interface DataResponse<T> {
   data: T;
