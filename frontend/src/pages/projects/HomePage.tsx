@@ -7,15 +7,16 @@ import CreateProjectDialog from "@/components/projects/CreateProjectDialog";
 import EmptyProjectsState from "@/components/projects/EmptyProjectsState";
 import ProjectCard from "@/components/projects/ProjectCard";
 import { Button } from "@/components/ui/button";
-import { useProjects } from "@/hooks/useProjects";
-import type { Project } from "@/types/project";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useMyProjects } from "@/hooks/useMyProjects";
+import type { Project, ProjectSummary } from "@/types/project";
 import { AlertCircle, Plus } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 
 const HomePage = () => {
-  const { data: projects, isError, error, refetch } = useProjects();
+  const { data: userProjects, isLoading, isError, error, refetch } = useMyProjects();
   const navigate = useNavigate();
   const [dialogOpen, setDialogOpen] = useState(false);
 
@@ -24,7 +25,39 @@ const HomePage = () => {
     navigate(`/projects/${project.id}`);
   };
 
+  const pmProjects = userProjects?.pm_projects || [];
+  const memberProjects = userProjects?.member_projects || [];
+  const hasAnyProjects = pmProjects.length > 0 || memberProjects.length > 0;
+
+  // Determine default active tab - prefer "My Projects" if both have projects
+  const defaultTab = pmProjects.length > 0 ? "pm" : "member";
+
+  const renderProjectGrid = (projects: ProjectSummary[], role: "pm" | "member") => {
+    if (projects.length === 0) {
+      return (
+        <div className="flex items-center justify-center py-12">
+          <p className="text-sm text-muted-foreground">No projects here yet</p>
+        </div>
+      );
+    }
+
+    return (
+      <StaggerList className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        {projects.map((project) => (
+          <StaggerItem key={project.id}>
+            <ProjectCard project={project} role={role} />
+          </StaggerItem>
+        ))}
+      </StaggerList>
+    );
+  };
+
   const renderContent = () => {
+    // Loading state
+    if (isLoading) {
+      return null; // Simple loading state
+    }
+
     // Error state - only show if there's an actual error
     if (isError) {
       return (
@@ -47,21 +80,27 @@ const HomePage = () => {
       );
     }
 
-    // Loading or no projects - show empty state (TextFlippingBoard)
-    const hasProjects = projects && projects.length > 0;
-    if (!hasProjects) {
+    // No projects at all - show empty state
+    if (!hasAnyProjects) {
       return <EmptyProjectsState />;
     }
 
-    // Has projects - show project grid
+    // Has projects - show tabs
     return (
-      <StaggerList className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-        {projects.map((project) => (
-          <StaggerItem key={project.id}>
-            <ProjectCard project={project} />
-          </StaggerItem>
-        ))}
-      </StaggerList>
+      <Tabs defaultValue={defaultTab} className="space-y-6">
+        <TabsList className="grid w-full grid-cols-2">
+          <TabsTrigger value="pm" className="relative">
+            My Projects ({pmProjects.length})
+          </TabsTrigger>
+          <TabsTrigger value="member" className="relative">
+            Member Of ({memberProjects.length})
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="pm">{renderProjectGrid(pmProjects, "pm")}</TabsContent>
+
+        <TabsContent value="member">{renderProjectGrid(memberProjects, "member")}</TabsContent>
+      </Tabs>
     );
   };
 
