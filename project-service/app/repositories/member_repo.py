@@ -119,6 +119,40 @@ class MemberRepository:
         except SQLAlchemyError as e:
             raise DatabaseException(detail=str(e)) from e
 
+    async def create_project_role(
+        self,
+        project_id: uuid.UUID,
+        code: str,
+        label: str,
+        *,
+        can_write_issues: bool = False,
+        can_manage_members: bool = False,
+        can_delete_project: bool = False,
+    ) -> ProjectRole:
+        """Create a project-scoped role (e.g. DEVELOPER, VIEWER) for a specific project."""
+        try:
+            role = ProjectRole(
+                code=code,
+                label=label,
+                project_id=project_id,
+                can_write_issues=can_write_issues,
+                can_manage_members=can_manage_members,
+                can_delete_project=can_delete_project,
+            )
+            self.session.add(role)
+            await self.session.flush()
+            await self.session.refresh(role)
+            return role
+        except IntegrityError as e:
+            await self.session.rollback()
+            raise DatabaseIntegrityException(detail=str(e.orig)) from e
+        except OperationalError as e:
+            await self.session.rollback()
+            raise DatabaseConnectionException(detail=str(e.orig)) from e
+        except SQLAlchemyError as e:
+            await self.session.rollback()
+            raise DatabaseException(detail=str(e)) from e
+
     async def get_roles_for_project(
         self,
         project_id: uuid.UUID,

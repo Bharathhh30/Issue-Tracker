@@ -9,7 +9,7 @@ from app.exceptions import (
     IssueNotFoundException,
     ProjectNotFoundException,
 )
-from app.models.issue import Issue
+from app.models.issue import Issue, IssuePriority, IssueStatus
 from app.repositories.issue_repo import _UNSET, IssueRepository
 from app.repositories.member_repo import MemberRepository
 from app.repositories.project_repo import ProjectRepository
@@ -248,3 +248,15 @@ async def delete_issue(
     except Exception as e:
         await session.rollback()
         raise DatabaseException(detail=f"Commit failed: {e}") from e
+
+
+async def get_all_statuses(session: AsyncSession) -> list[IssueStatus]:
+    """Return all issue statuses ordered by sort_order. No auth required (read-only lookup)."""
+    issue_repo = IssueRepository(session)
+    return await issue_repo.get_all_statuses()
+
+
+async def get_all_priorities(session: AsyncSession) -> list[IssuePriority]:
+    """Return all issue priorities ordered by sort_order. No auth required (read-only lookup)."""
+    issue_repo = IssueRepository(session)
+    return await issue_repo.get_all_priorities()
