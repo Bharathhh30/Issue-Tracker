@@ -17,8 +17,10 @@ from app.exceptions import (
     RoleNotFoundException,
 )
 from app.models.project import Project, ProjectMember, ProjectRole
+from app.models.issue import Tag
 from app.repositories.member_repo import MemberRepository
 from app.repositories.project_repo import ProjectRepository
+from app.repositories.tag_repo import TagRepository
 
 
 @dataclass
@@ -340,3 +342,52 @@ async def remove_member(
     except Exception as e:
         await session.rollback()
         raise DatabaseException(detail=f"Commit failed: {e}") from e
+
+
+async def get_project_tags(
+    session: AsyncSession,
+    project_id: uuid.UUID,
+    user_id: uuid.UUID,
+) -> list[Tag]:
+    """Return all tags belonging to a project.
+
+    Caller must be a member of the project (any role).
+    Returns 404 if the project does not exist, is deleted, or caller is not a member.
+    """
+    project_repo = ProjectRepository(session)
+    member_repo = MemberRepository(session)
+    tag_repo = TagRepository(session)
+
+    project = await project_repo.get_by_id(project_id)
+    if not project or project.is_deleted:
+        raise ProjectNotFoundException(str(project_id))
+
+    is_member = await member_repo.is_member(project_id, user_id)
+    if not is_member:
+        raise ProjectNotFoundException(str(project_id))
+
+    return await tag_repo.get_all_by_project(project_id)
+
+
+async def get_project_members(
+    session: AsyncSession,
+    project_id: uuid.UUID,
+    user_id: uuid.UUID,
+) -> list[ProjectMember]:
+    """Return all members of a project.
+
+    Caller must be a member of the project (any role).
+    Returns 404 if the project does not exist, is deleted, or caller is not a member.
+    """
+    project_repo = ProjectRepository(session)
+    member_repo = MemberRepository(session)
+
+    project = await project_repo.get_by_id(project_id)
+    if not project or project.is_deleted:
+        raise ProjectNotFoundException(str(project_id))
+
+    is_member = await member_repo.is_member(project_id, user_id)
+    if not is_member:
+        raise ProjectNotFoundException(str(project_id))
+
+    return await member_repo.get_all_members_for_project(project_id)
