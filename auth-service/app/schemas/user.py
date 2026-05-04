@@ -54,6 +54,22 @@ class UserMeResponse(BaseModel):
         )
 
 
+class UserListItem(BaseModel):
+    """Lightweight user entry for the assignee dropdown — GET /users."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    username: str
+    display_name: str | None
+
+
+class UserListResponse(BaseModel):
+    """Wrapper for GET /users — consistent { data: [...] } format."""
+
+    data: list[UserListItem]
+
+
 class UpdateProfileRequest(BaseModel):
     """Request body for PUT /users/me — partial profile update.
 

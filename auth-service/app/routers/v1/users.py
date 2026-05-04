@@ -9,10 +9,27 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import get_db
 from app.dependencies import get_current_user_id
-from app.schemas.user import UpdateProfileRequest, UserMeResponse
+from app.schemas.user import (
+    UpdateProfileRequest,
+    UserListResponse,
+    UserMeResponse,
+)
 from app.services import user_service
 
 router = APIRouter(prefix="/users", tags=["users"])
+
+
+@router.get("", response_model=UserListResponse)
+async def list_users(
+    user_id: str = Depends(get_current_user_id),
+    session: AsyncSession = Depends(get_db),
+) -> dict:
+    """Return all active users for assignee dropdown.
+
+    Requires: valid Bearer token (authenticated user only).
+    """
+    users = await user_service.list_users(session)
+    return {"data": users}
 
 
 @router.get("/me", response_model=UserMeResponse)

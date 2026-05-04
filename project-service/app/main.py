@@ -60,6 +60,16 @@ async def validation_error_handler(
     )
 
 
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(
+    _request: Request, exc: Exception
+) -> JSONResponse:
+    return JSONResponse(
+        status_code=500,
+        content={"error": {"message": "Internal server error."}},
+    )
+
+
 app.include_router(v1_router, prefix="/api")
 
 
