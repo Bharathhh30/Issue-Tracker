@@ -12,6 +12,7 @@ from app.config import settings
 from app.repositories.user_repo import UserRepository
 from app.services.jwt_handler import issue_access_token
 from app.services.password import verify_password
+from app.services.token_service import create_refresh_token
 
 _MFA_SESSION_TTL = 300  # 5 minutes
 _MFA_PENDING_SECRET_TTL = 600  # 10 minutes — time to complete setup after scanning QR
@@ -348,7 +349,7 @@ async def complete_mfa_challenge(
         redis: Active Redis client.
 
     Returns:
-        Dict with access_token, token_type, and expires_in.
+        Tuple of (access_token, raw_refresh_token).
 
     Raises:
         HTTPException 401: Invalid token format, session expired/mismatch, user not found.
@@ -385,4 +386,10 @@ async def complete_mfa_challenge(
         email=user.email,
         role=user.role_code,
     )
-    return {"access_token": access_token, "token_type": "bearer", "expires_in": 900}
+    raw_refresh_token = await create_refresh_token(user.id, session, redis)
+    return {
+        "access_token": access_token,
+        "token_type": "bearer",
+        "expires_in": 900,
+        "refresh_token": raw_refresh_token,
+    }
