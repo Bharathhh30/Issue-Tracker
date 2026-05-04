@@ -90,6 +90,26 @@ async def update_profile(
     return UserMeResponse.from_user(user)
 
 
+async def list_users(session: AsyncSession) -> list[dict]:
+    """Return all active users for assignee selection.
+
+    Args:
+        session: Active AsyncSession.
+
+    Returns:
+        List of dicts with id, username, and display_name.
+    """
+    users = await UserRepository(session).get_all_active()
+    return [
+        {
+            "id": str(u.id),
+            "username": u.username,
+            "display_name": u.display_name,
+        }
+        for u in users
+    ]
+
+
 async def get_user_internal(
     user_id: uuid.UUID,
     session: AsyncSession,
