@@ -1839,9 +1839,7 @@ class TestMemberManagementServiceUnit:
         updated_member = StubProjectMember(user_id=OTHER_USER_ID)
 
         member_repo = MockMemberRepo.return_value
-        member_repo.get_member = AsyncMock(
-            side_effect=[pm_member, target_member]
-        )
+        member_repo.get_member = AsyncMock(side_effect=[pm_member, target_member])
         member_repo.get_role_by_id = AsyncMock(return_value=StubProjectRole())
         member_repo.update_member_role = AsyncMock(return_value=updated_member)
 
@@ -1857,7 +1855,9 @@ class TestMemberManagementServiceUnit:
         )
 
         assert result.user_id == OTHER_USER_ID
-        member_repo.update_member_role.assert_awaited_once_with(target_member, TEST_ROLE_ID)
+        member_repo.update_member_role.assert_awaited_once_with(
+            target_member, TEST_ROLE_ID
+        )
         mock_session.commit.assert_awaited_once()
 
     @patch("app.services.project_service.MemberRepository")
@@ -1962,9 +1962,7 @@ class TestMemberManagementServiceUnit:
         target_member = StubProjectMember(user_id=OTHER_USER_ID)
 
         member_repo = MockMemberRepo.return_value
-        member_repo.get_member = AsyncMock(
-            side_effect=[pm_member, target_member]
-        )
+        member_repo.get_member = AsyncMock(side_effect=[pm_member, target_member])
         member_repo.delete_member = AsyncMock(return_value=None)
 
         mock_session = AsyncMock()
