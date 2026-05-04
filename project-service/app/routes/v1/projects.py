@@ -8,6 +8,7 @@ from app.config import Settings, get_settings
 from app.db.session import get_db
 from app.dependencies.auth import CurrentUser, get_current_user
 from app.redis.client import get_redis
+from app.schemas.issue import TagResponse
 from app.schemas.project import (
     AddMemberRequest,
     ProjectCreate,
@@ -245,3 +246,40 @@ async def remove_member(
         current_user_id=user.id,
     )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get(
+    "/{project_id}/tags",
+    response_model=DataResponse[list[TagResponse]],
+)
+async def list_project_tags(
+    project_id: uuid.UUID,
+    user: CurrentUser = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+) -> DataResponse[list[TagResponse]]:
+    """Return all tags that belong to a project.
+
+    Returns every tag created for this project, including those not currently
+    assigned to any issue. Caller must be a project member (any role).
+    Returns 404 if the project does not exist or caller is not a member.
+    """
+    tags = await project_service.get_project_tags(session, project_id, user.id)
+    return DataResponse(data=[TagResponse.model_validate(t) for t in tags])
+
+
+@router.get(
+    "/{project_id}/members",
+    response_model=DataResponse[list[ProjectMemberResponse]],
+)
+async def list_project_members(
+    project_id: uuid.UUID,
+    user: CurrentUser = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+) -> DataResponse[list[ProjectMemberResponse]]:
+    """Return all members of a project.
+
+    Accessible to any project member (VIEWER, DEVELOPER, or PROJECT_MANAGER).
+    Returns 404 if the project does not exist or caller is not a member.
+    """
+    members = await project_service.get_project_members(session, project_id, user.id)
+    return DataResponse(data=[ProjectMemberResponse.model_validate(m) for m in members])

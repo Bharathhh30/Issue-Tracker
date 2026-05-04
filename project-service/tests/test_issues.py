@@ -51,6 +51,7 @@ class StubIssuePriority:
 class StubTag:
     id: uuid.UUID = TEST_TAG_ID_1
     name: str = "backend"
+    color_hex: str = "#6B7280"
 
 
 @dataclass
@@ -888,7 +889,8 @@ class TestIssueSchemaValidation:
         assert data.assignee_id is None
         assert data.due_date is None
         assert data.story_points is None
-        assert data.tag_ids is None
+        assert data.existing_tag_ids is None
+        assert data.new_tags is None
 
     def test_issue_create_all_story_points_valid(self):
         from app.schemas.issue import IssueCreate
@@ -923,7 +925,8 @@ class TestIssueSchemaValidation:
         assert data.description is None
         assert data.status_id is None
         assert data.priority_id is None
-        assert data.tag_ids is None
+        assert data.existing_tag_ids is None
+        assert data.new_tags is None
 
     def test_issue_update_fields_set_tracking(self):
         from app.schemas.issue import IssueUpdate

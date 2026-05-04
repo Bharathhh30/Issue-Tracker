@@ -13,6 +13,7 @@ from app.models.issue import Issue, IssuePriority, IssueStatus
 from app.repositories.issue_repo import _UNSET, IssueRepository
 from app.repositories.member_repo import MemberRepository
 from app.repositories.project_repo import ProjectRepository
+from app.repositories.tag_repo import TagRepository
 from app.services.key_gen import generate_issue_key
 
 
@@ -52,11 +53,13 @@ async def create_issue(
     assignee_id: uuid.UUID | None = None,
     due_date: date | None = None,
     story_points: int | None = None,
-    tag_ids: list[uuid.UUID] | None = None,
+    existing_tag_ids: list[uuid.UUID] | None = None,
+    new_tags: list[dict] | None = None,
 ) -> Issue:
     project_repo = ProjectRepository(session)
     member_repo = MemberRepository(session)
     issue_repo = IssueRepository(session)
+    tag_repo = TagRepository(session)
 
     # Verify project exists and is not deleted
     project = await project_repo.get_by_id(project_id)
@@ -66,6 +69,11 @@ async def create_issue(
     # Verify user has write permission
     await _require_write_permission(
         member_repo, project_id, reporter_id, action="create_issue"
+    )
+
+    # Resolve tags (validates existing IDs belong to project, creates new ones)
+    resolved_tag_ids = await tag_repo.resolve_tags(
+        existing_tag_ids, new_tags, project_id
     )
 
     # Create the issue
@@ -79,7 +87,7 @@ async def create_issue(
         assignee_id=assignee_id,
         due_date=due_date,
         story_points=story_points,
-        tag_ids=tag_ids,
+        tag_ids=resolved_tag_ids or None,
     )
 
     # Generate issue key atomically
@@ -184,10 +192,12 @@ async def update_issue(
     assignee_id: uuid.UUID | None = _UNSET,
     due_date: date | None = _UNSET,
     story_points: int | None = _UNSET,
-    tag_ids: list[uuid.UUID] | None = _UNSET,
+    existing_tag_ids: list[uuid.UUID] | None = _UNSET,
+    new_tags: list[dict] | None = _UNSET,
 ) -> Issue:
     member_repo = MemberRepository(session)
     issue_repo = IssueRepository(session)
+    tag_repo = TagRepository(session)
 
     # Fetch the issue (already filters is_deleted)
     issue = await issue_repo.get_by_id(issue_id)
@@ -199,6 +209,17 @@ async def update_issue(
         member_repo, issue.project_id, user_id, action="update_issue"
     )
 
+    # Resolve tags only if tag fields were explicitly provided by the caller
+    tags_changed = existing_tag_ids is not _UNSET or new_tags is not _UNSET
+    if tags_changed:
+        _existing = existing_tag_ids if existing_tag_ids is not _UNSET else None
+        _new = new_tags if new_tags is not _UNSET else None
+        resolved_tag_ids: list[uuid.UUID] | object = await tag_repo.resolve_tags(
+            _existing, _new, issue.project_id
+        )
+    else:
+        resolved_tag_ids = _UNSET
+
     # Update the issue (only fields that were provided)
     updated_issue = await issue_repo.update(
         issue,
@@ -209,7 +230,7 @@ async def update_issue(
         assignee_id=assignee_id,
         due_date=due_date,
         story_points=story_points,
-        tag_ids=tag_ids,
+        tag_ids=resolved_tag_ids,
     )
 
     try:

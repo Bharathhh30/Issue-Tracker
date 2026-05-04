@@ -94,6 +94,12 @@ def upgrade() -> None:
             sa.ForeignKey("projects.id", ondelete="CASCADE"),
             nullable=False,
         ),
+        sa.Column(
+            "color_hex",
+            sa.String(7),
+            nullable=False,
+            server_default="#6B7280",
+        ),
         sa.UniqueConstraint("project_id", "name", name="uq_tags_project_name"),
     )
 

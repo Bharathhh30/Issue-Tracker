@@ -6,6 +6,13 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 VALID_STORY_POINTS = {1, 2, 3, 5, 8, 13}
 
 
+class NewTagInput(BaseModel):
+    """Input for creating a new tag on the fly during issue create/update."""
+
+    name: str = Field(..., min_length=1, max_length=100)
+    color: str = Field(..., pattern=r"^#[0-9A-Fa-f]{6}$")
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # Nested lookup response objects (never return raw codes)
 # ─────────────────────────────────────────────────────────────────────────────
@@ -62,7 +69,8 @@ class IssueCreate(BaseModel):
     assignee_id: uuid.UUID | None = None
     due_date: date | None = None
     story_points: int | None = None
-    tag_ids: list[uuid.UUID] | None = None
+    existing_tag_ids: list[uuid.UUID] | None = None
+    new_tags: list[NewTagInput] | None = None
 
     @field_validator("story_points")
     @classmethod
@@ -82,7 +90,8 @@ class IssueUpdate(BaseModel):
     assignee_id: uuid.UUID | None = None
     due_date: date | None = None
     story_points: int | None = None
-    tag_ids: list[uuid.UUID] | None = None
+    existing_tag_ids: list[uuid.UUID] | None = None
+    new_tags: list[NewTagInput] | None = None
 
     @field_validator("story_points")
     @classmethod
@@ -104,6 +113,7 @@ class TagResponse(BaseModel):
 
     id: uuid.UUID
     name: str
+    color_hex: str
 
 
 class IssueResponse(BaseModel):
@@ -136,7 +146,10 @@ class IssueResponse(BaseModel):
         if isinstance(v[0], dict):
             return v
         # ORM IssueTag objects have a .tag relationship (Tag model)
-        return [{"id": item.tag.id, "name": item.tag.name} for item in v]
+        return [
+            {"id": item.tag.id, "name": item.tag.name, "color_hex": item.tag.color_hex}
+            for item in v
+        ]
 
 
 class IssueListItem(BaseModel):
@@ -167,4 +180,7 @@ class IssueListItem(BaseModel):
             return []
         if isinstance(v[0], dict):
             return v
-        return [{"id": item.tag.id, "name": item.tag.name} for item in v]
+        return [
+            {"id": item.tag.id, "name": item.tag.name, "color_hex": item.tag.color_hex}
+            for item in v
+        ]
