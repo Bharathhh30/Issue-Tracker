@@ -16,8 +16,8 @@ from app.exceptions import (
     ProjectRoleNotSeededException,
     RoleNotFoundException,
 )
-from app.models.project import Project, ProjectMember, ProjectRole
 from app.models.issue import Tag
+from app.models.project import Project, ProjectMember, ProjectRole
 from app.repositories.member_repo import MemberRepository
 from app.repositories.project_repo import ProjectRepository
 from app.repositories.tag_repo import TagRepository

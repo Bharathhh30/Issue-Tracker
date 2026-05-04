@@ -8,6 +8,7 @@ from app.config import Settings, get_settings
 from app.db.session import get_db
 from app.dependencies.auth import CurrentUser, get_current_user
 from app.redis.client import get_redis
+from app.schemas.issue import TagResponse
 from app.schemas.project import (
     AddMemberRequest,
     ProjectCreate,
@@ -20,7 +21,6 @@ from app.schemas.project import (
     UpdateMemberRoleRequest,
     UserProjectsResponse,
 )
-from app.schemas.issue import TagResponse
 from app.schemas.response import DataResponse
 from app.services import project_service
 from app.services.user_enrichment import resolve_usernames

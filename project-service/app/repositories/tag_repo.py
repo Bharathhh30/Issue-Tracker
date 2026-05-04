@@ -21,9 +21,7 @@ class TagRepository:
         """Return all tags belonging to a project, ordered alphabetically by name."""
         try:
             result = await self.session.execute(
-                select(Tag)
-                .where(Tag.project_id == project_id)
-                .order_by(Tag.name),
+                select(Tag).where(Tag.project_id == project_id).order_by(Tag.name),
             )
             return list(result.scalars().all())
         except OperationalError as e:
@@ -63,9 +61,7 @@ class TagRepository:
         except SQLAlchemyError as e:
             raise DatabaseException(detail=str(e)) from e
 
-    async def create(
-        self, name: str, color_hex: str, project_id: uuid.UUID
-    ) -> Tag:
+    async def create(self, name: str, color_hex: str, project_id: uuid.UUID) -> Tag:
         try:
             tag = Tag(name=name, color_hex=color_hex, project_id=project_id)
             self.session.add(tag)
@@ -104,9 +100,7 @@ class TagRepository:
             if len(validated) != len(deduped_ids):
                 found_ids = {t.id for t in validated}
                 invalid = [str(i) for i in deduped_ids if i not in found_ids]
-                raise InvalidTagException(
-                    detail=f"invalid_tag_ids={','.join(invalid)}"
-                )
+                raise InvalidTagException(detail=f"invalid_tag_ids={','.join(invalid)}")
             for tag in validated:
                 resolved[tag.id] = None
 

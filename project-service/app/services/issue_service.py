@@ -72,7 +72,9 @@ async def create_issue(
     )
 
     # Resolve tags (validates existing IDs belong to project, creates new ones)
-    resolved_tag_ids = await tag_repo.resolve_tags(existing_tag_ids, new_tags, project_id)
+    resolved_tag_ids = await tag_repo.resolve_tags(
+        existing_tag_ids, new_tags, project_id
+    )
 
     # Create the issue
     issue = await issue_repo.create(
