@@ -1,5 +1,6 @@
 import { apiClient } from "@/lib/api-client";
 import type {
+  AddMemberPayload,
   CreateProjectPayload,
   DataResponse,
   Project,
@@ -43,21 +44,6 @@ export const projectService = {
     await apiClient.delete(`/api/v1/projects/${projectId}`);
   },
 
-  getMembers: async (projectId: string): Promise<ProjectMember[]> => {
-    const { data } = await apiClient.get<DataResponse<ProjectMember[]>>(
-      `/api/v1/projects/${projectId}/members`
-    );
-    return data.data;
-  },
-
-  addMember: async (projectId: string, userId: string, roleId: string): Promise<ProjectMember> => {
-    const { data } = await apiClient.post<DataResponse<ProjectMember>>(
-      `/api/v1/projects/${projectId}/members`,
-      { user_id: userId, role_id: roleId }
-    );
-    return data.data;
-  },
-
   getRoles: async (projectId: string): Promise<ProjectRole[]> => {
     const { data } = await apiClient.get<DataResponse<ProjectRole[]>>(
       `/api/v1/projects/${projectId}/roles`
@@ -65,12 +51,19 @@ export const projectService = {
     return data.data;
   },
 
-  createRole: async (
-    projectId: string,
-    payload: { code: string; label: string }
-  ): Promise<ProjectRole> => {
-    const { data } = await apiClient.post<DataResponse<ProjectRole>>(
-      `/api/v1/projects/${projectId}/roles`,
+  getMembers: async (_projectId: string): Promise<ProjectMember[]> => {
+    // MOCK - backend not implemented yet
+    // Return dummy members for UI development
+    return [
+      { id: "user-1", username: "alice", display_name: "Alice Smith" },
+      { id: "user-2", username: "bob", display_name: "Bob Jones" },
+      { id: "user-3", username: "carol", display_name: "Carol White" },
+    ];
+  },
+
+  addMember: async (projectId: string, payload: AddMemberPayload): Promise<ProjectMember> => {
+    const { data } = await apiClient.post<DataResponse<ProjectMember>>(
+      `/api/v1/projects/${projectId}/members`,
       payload
     );
     return data.data;

@@ -49,9 +49,3 @@ export interface UserProfile {
   avatar_url: string | null;
   is_active: boolean;
 }
-
-export interface UserListItem {
-  id: string;
-  username: string;
-  display_name: string | null;
-}

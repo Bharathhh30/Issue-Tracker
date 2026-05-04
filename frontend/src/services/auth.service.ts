@@ -6,7 +6,6 @@ import type {
   RegisterPayload,
   ResetPasswordPayload,
   User,
-  UserListItem,
   UserProfile,
 } from "@/types/auth";
 
@@ -49,9 +48,4 @@ export const authService = {
 export const getUser = async (userId: string): Promise<UserProfile> => {
   const { data } = await apiClient.get<UserProfile>(`/internal/users/${userId}`);
   return data;
-};
-
-export const getUsers = async (): Promise<UserListItem[]> => {
-  const { data } = await apiClient.get<{ data: UserListItem[] }>("/api/v1/users");
-  return data.data;
 };
