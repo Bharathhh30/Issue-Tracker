@@ -62,3 +62,30 @@ class ProjectListResponse(BaseModel):
 class AddMemberRequest(BaseModel):
     user_id: uuid.UUID
     role_id: uuid.UUID
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# User projects response
+# ─────────────────────────────────────────────────────────────────────────────
+
+
+class ProjectSummaryResponse(BaseModel):
+    """Project data embedded inside the user-projects response."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    name: str
+    description: str | None
+    created_at: datetime
+    owner_id: uuid.UUID
+    owner_name: str | None = None
+
+
+class UserProjectsResponse(BaseModel):
+    """Shaped response for GET /projects/me."""
+
+    user_id: uuid.UUID
+    username: str | None
+    pm_projects: list[ProjectSummaryResponse]
+    member_projects: list[ProjectSummaryResponse]

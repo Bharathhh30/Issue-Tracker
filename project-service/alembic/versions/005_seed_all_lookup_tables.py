@@ -64,22 +64,6 @@ def upgrade() -> None:
                 "can_delete_project": True,
                 "sort_order": 1,
             },
-            {
-                "code": "DEVELOPER",
-                "label": "Developer",
-                "can_write_issues": True,
-                "can_manage_members": False,
-                "can_delete_project": False,
-                "sort_order": 2,
-            },
-            {
-                "code": "VIEWER",
-                "label": "Viewer",
-                "can_write_issues": False,
-                "can_manage_members": False,
-                "can_delete_project": False,
-                "sort_order": 3,
-            },
         ],
     )
 

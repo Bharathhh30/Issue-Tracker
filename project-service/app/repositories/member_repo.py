@@ -1,6 +1,6 @@
 import uuid
 
-from sqlalchemy import exists, select
+from sqlalchemy import exists, or_, select
 from sqlalchemy.exc import IntegrityError, OperationalError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -10,7 +10,7 @@ from app.exceptions import (
     DatabaseException,
     DatabaseIntegrityException,
 )
-from app.models.project import ProjectMember, ProjectRole
+from app.models.project import Project, ProjectMember, ProjectRole
 
 
 class MemberRepository:
@@ -114,6 +114,102 @@ class MemberRepository:
             )
             result = await self.session.execute(stmt)
             return result.scalar_one()
+        except OperationalError as e:
+            raise DatabaseConnectionException(detail=str(e.orig)) from e
+        except SQLAlchemyError as e:
+            raise DatabaseException(detail=str(e)) from e
+
+    async def create_project_role(
+        self,
+        project_id: uuid.UUID,
+        code: str,
+        label: str,
+        *,
+        can_write_issues: bool = False,
+        can_manage_members: bool = False,
+        can_delete_project: bool = False,
+    ) -> ProjectRole:
+        """Create a project-scoped role (e.g. DEVELOPER, VIEWER) for a specific project."""
+        try:
+            role = ProjectRole(
+                code=code,
+                label=label,
+                project_id=project_id,
+                can_write_issues=can_write_issues,
+                can_manage_members=can_manage_members,
+                can_delete_project=can_delete_project,
+            )
+            self.session.add(role)
+            await self.session.flush()
+            await self.session.refresh(role)
+            return role
+        except IntegrityError as e:
+            await self.session.rollback()
+            raise DatabaseIntegrityException(detail=str(e.orig)) from e
+        except OperationalError as e:
+            await self.session.rollback()
+            raise DatabaseConnectionException(detail=str(e.orig)) from e
+        except SQLAlchemyError as e:
+            await self.session.rollback()
+            raise DatabaseException(detail=str(e)) from e
+
+    async def get_roles_for_project(
+        self,
+        project_id: uuid.UUID,
+    ) -> list[ProjectRole]:
+        """Return the global PROJECT_MANAGER role plus all project-scoped roles.
+
+        Global roles (project_id IS NULL) are restricted to just PROJECT_MANAGER;
+        only DEVELOPER and VIEWER exist as project-scoped roles.
+        Results are ordered with the global role first, then alphabetically by label.
+        """
+        try:
+            stmt = (
+                select(ProjectRole)
+                .where(
+                    or_(
+                        ProjectRole.project_id.is_(None)
+                        & (ProjectRole.code == "PROJECT_MANAGER"),
+                        ProjectRole.project_id == project_id,
+                    )
+                )
+                .order_by(
+                    ProjectRole.project_id.is_(None).desc(),
+                    ProjectRole.label,
+                )
+            )
+            result = await self.session.execute(stmt)
+            return list(result.scalars().all())
+        except OperationalError as e:
+            raise DatabaseConnectionException(detail=str(e.orig)) from e
+        except SQLAlchemyError as e:
+            raise DatabaseException(detail=str(e)) from e
+
+    async def get_memberships_for_user(
+        self,
+        user_id: uuid.UUID,
+    ) -> list[ProjectMember]:
+        """Return all active (non-deleted project) memberships for a user.
+
+        Eagerly loads role and project so callers can split into
+        PM_projects vs member_projects without extra queries.
+        """
+        try:
+            stmt = (
+                select(ProjectMember)
+                .join(Project, ProjectMember.project_id == Project.id)
+                .options(
+                    selectinload(ProjectMember.role),
+                    selectinload(ProjectMember.project),
+                )
+                .where(
+                    ProjectMember.user_id == user_id,
+                    Project.is_deleted.is_(False),
+                )
+                .order_by(Project.created_at.desc())
+            )
+            result = await self.session.execute(stmt)
+            return list(result.scalars().all())
         except OperationalError as e:
             raise DatabaseConnectionException(detail=str(e.orig)) from e
         except SQLAlchemyError as e:

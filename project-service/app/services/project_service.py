@@ -1,4 +1,5 @@
 import uuid
+from dataclasses import dataclass, field
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -13,9 +14,17 @@ from app.exceptions import (
     ProjectRoleNotSeededException,
     RoleNotFoundException,
 )
-from app.models.project import Project, ProjectMember
+from app.models.project import Project, ProjectMember, ProjectRole
 from app.repositories.member_repo import MemberRepository
 from app.repositories.project_repo import ProjectRepository
+
+
+@dataclass
+class UserProjectsResult:
+    """Structured result for the 'get projects for current user' endpoint."""
+
+    pm_projects: list[Project] = field(default_factory=list)
+    member_projects: list[Project] = field(default_factory=list)
 
 
 async def _require_project_manager(
@@ -84,6 +93,53 @@ async def list_user_projects(
 ) -> list[Project]:
     project_repo = ProjectRepository(session)
     return await project_repo.get_by_user(user_id)
+
+
+async def get_projects_for_user(
+    session: AsyncSession,
+    user_id: uuid.UUID,
+) -> UserProjectsResult:
+    """Return all non-deleted projects the user belongs to, split by role.
+
+    PM_projects  — projects where the user's role code is PROJECT_MANAGER.
+    member_projects — projects where the user is a member but not PROJECT_MANAGER.
+    Owner enrichment (owner_name) is handled by the router via resolve_usernames.
+    """
+    member_repo = MemberRepository(session)
+    memberships = await member_repo.get_memberships_for_user(user_id)
+
+    result = UserProjectsResult()
+    for m in memberships:
+        if m.role.code == "PROJECT_MANAGER":
+            result.pm_projects.append(m.project)
+        else:
+            result.member_projects.append(m.project)
+
+    return result
+
+
+async def get_roles_for_project(
+    session: AsyncSession,
+    project_id: uuid.UUID,
+    user_id: uuid.UUID,
+) -> list[ProjectRole]:
+    """Return available roles for a project (global PM + project-scoped roles).
+
+    Returns 404 if the project does not exist, is deleted, or the caller
+    is not a member — consistent with all other project-scoped endpoints.
+    """
+    project_repo = ProjectRepository(session)
+    member_repo = MemberRepository(session)
+
+    project = await project_repo.get_by_id(project_id)
+    if not project or project.is_deleted:
+        raise ProjectNotFoundException(str(project_id))
+
+    is_member = await member_repo.is_member(project_id, user_id)
+    if not is_member:
+        raise ProjectNotFoundException(str(project_id))
+
+    return await member_repo.get_roles_for_project(project_id)
 
 
 async def get_project(

@@ -16,6 +16,7 @@ from app.exceptions import (
 from tests.conftest import (
     OTHER_USER_ID,
     TEST_PROJECT_ID,
+    TEST_ROLE_ID,
     TEST_USER_ID,
     StubProject,
     StubProjectMember,
@@ -885,6 +886,286 @@ class TestSchemaValidation:
         pmr = ProjectMemberResponse.model_validate(stub, from_attributes=True)
         assert pmr.user_id == OTHER_USER_ID
         assert pmr.role.code == "PROJECT_MANAGER"
+
+
+# ===================================================================
+# GET /api/v1/projects/me
+# ===================================================================
+
+
+class TestGetMyProjects:
+    @patch(
+        "app.routes.v1.projects.project_service.get_projects_for_user",
+        new_callable=AsyncMock,
+    )
+    async def test_returns_pm_and_member_projects(self, mock_svc, client):
+        from app.services.project_service import UserProjectsResult
+
+        mock_svc.return_value = UserProjectsResult(
+            pm_projects=[StubProject(name="PM Project")],
+            member_projects=[StubProject(name="Member Project", id=uuid.uuid4())],
+        )
+
+        resp = await client.get("/api/v1/projects/me")
+
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["message"] == "Success"
+        data = body["data"]
+        assert data["user_id"] == str(TEST_USER_ID)
+        assert len(data["pm_projects"]) == 1
+        assert len(data["member_projects"]) == 1
+        assert data["pm_projects"][0]["name"] == "PM Project"
+        assert data["member_projects"][0]["name"] == "Member Project"
+        mock_svc.assert_awaited_once()
+
+    @patch(
+        "app.routes.v1.projects.project_service.get_projects_for_user",
+        new_callable=AsyncMock,
+    )
+    async def test_empty_result(self, mock_svc, client):
+        from app.services.project_service import UserProjectsResult
+
+        mock_svc.return_value = UserProjectsResult()
+
+        resp = await client.get("/api/v1/projects/me")
+
+        assert resp.status_code == 200
+        data = resp.json()["data"]
+        assert data["pm_projects"] == []
+        assert data["member_projects"] == []
+
+    @patch(
+        "app.routes.v1.projects.project_service.get_projects_for_user",
+        new_callable=AsyncMock,
+    )
+    async def test_response_shape(self, mock_svc, client):
+        """Response must include user_id, username, pm_projects, member_projects."""
+        from app.services.project_service import UserProjectsResult
+
+        mock_svc.return_value = UserProjectsResult(pm_projects=[StubProject()])
+
+        resp = await client.get("/api/v1/projects/me")
+
+        data = resp.json()["data"]
+        assert "user_id" in data
+        assert "username" in data
+        assert "pm_projects" in data
+        assert "member_projects" in data
+        project = data["pm_projects"][0]
+        assert "id" in project
+        assert "name" in project
+        assert "description" in project
+        assert "created_at" in project
+        assert "owner_id" in project
+
+    async def test_no_auth_returns_401(self, unauthed_client):
+        resp = await unauthed_client.get("/api/v1/projects/me")
+        assert resp.status_code in (401, 403)
+
+
+# ===================================================================
+# GET /api/v1/projects/{project_id}/roles
+# ===================================================================
+
+
+class TestGetProjectRoles:
+    @patch(
+        "app.routes.v1.projects.project_service.get_roles_for_project",
+        new_callable=AsyncMock,
+    )
+    async def test_returns_roles(self, mock_svc, client):
+        from dataclasses import dataclass
+
+        @dataclass
+        class FullRole:
+            id: object = TEST_ROLE_ID
+            code: str = "PROJECT_MANAGER"
+            label: str = "Project Manager"
+            project_id: object = None
+
+        mock_svc.return_value = [FullRole()]
+
+        resp = await client.get(f"/api/v1/projects/{TEST_PROJECT_ID}/roles")
+
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["message"] == "Success"
+        data = body["data"]
+        assert len(data) == 1
+        assert data[0]["code"] == "PROJECT_MANAGER"
+        assert data[0]["label"] == "Project Manager"
+        assert data[0]["project_id"] is None
+        mock_svc.assert_awaited_once()
+
+    @patch(
+        "app.routes.v1.projects.project_service.get_roles_for_project",
+        new_callable=AsyncMock,
+    )
+    async def test_returns_multiple_roles(self, mock_svc, client):
+        from dataclasses import dataclass
+
+        @dataclass
+        class R:
+            id: object
+            code: str
+            label: str
+            project_id: object
+
+        mock_svc.return_value = [
+            R(
+                id=uuid.uuid4(),
+                code="PROJECT_MANAGER",
+                label="Project Manager",
+                project_id=None,
+            ),
+            R(
+                id=uuid.uuid4(),
+                code="DEVELOPER",
+                label="Developer",
+                project_id=TEST_PROJECT_ID,
+            ),
+        ]
+
+        resp = await client.get(f"/api/v1/projects/{TEST_PROJECT_ID}/roles")
+
+        data = resp.json()["data"]
+        assert len(data) == 2
+        assert data[1]["code"] == "DEVELOPER"
+        assert data[1]["project_id"] == str(TEST_PROJECT_ID)
+
+    @patch(
+        "app.routes.v1.projects.project_service.get_roles_for_project",
+        new_callable=AsyncMock,
+    )
+    async def test_project_not_found_returns_404(self, mock_svc, client):
+        mock_svc.side_effect = ProjectNotFoundException(str(TEST_PROJECT_ID))
+
+        resp = await client.get(f"/api/v1/projects/{TEST_PROJECT_ID}/roles")
+
+        assert resp.status_code == 404
+        assert "not found" in resp.json()["error"]["message"]
+
+    async def test_invalid_project_id_returns_422(self, client):
+        resp = await client.get("/api/v1/projects/not-a-uuid/roles")
+        assert resp.status_code == 422
+
+    async def test_no_auth_returns_401(self, unauthed_client):
+        resp = await unauthed_client.get(f"/api/v1/projects/{TEST_PROJECT_ID}/roles")
+        assert resp.status_code in (401, 403)
+
+
+# ===================================================================
+# Service unit tests — get_projects_for_user / get_roles_for_project
+# ===================================================================
+
+
+class TestProjectServiceUserProjectsUnit:
+    @patch("app.services.project_service.MemberRepository")
+    async def test_pm_and_member_projects_split_correctly(self, MockMemberRepo):
+        from app.services.project_service import get_projects_for_user
+
+        pm_membership = StubProjectMember(
+            user_id=TEST_USER_ID,
+            role=StubProjectRole(code="PROJECT_MANAGER"),
+            project_id=TEST_PROJECT_ID,
+        )
+        pm_membership.project = StubProject(name="PM Project")
+
+        member_membership = StubProjectMember(
+            user_id=TEST_USER_ID,
+            role=StubProjectRole(code="DEVELOPER"),
+            project_id=uuid.uuid4(),
+        )
+        member_membership.project = StubProject(name="Dev Project", id=uuid.uuid4())
+
+        MockMemberRepo.return_value.get_memberships_for_user = AsyncMock(
+            return_value=[pm_membership, member_membership]
+        )
+
+        mock_session = AsyncMock()
+        result = await get_projects_for_user(mock_session, TEST_USER_ID)
+
+        assert len(result.pm_projects) == 1
+        assert len(result.member_projects) == 1
+        assert result.pm_projects[0].name == "PM Project"
+        assert result.member_projects[0].name == "Dev Project"
+
+    @patch("app.services.project_service.MemberRepository")
+    async def test_no_memberships_returns_empty_result(self, MockMemberRepo):
+        from app.services.project_service import get_projects_for_user
+
+        MockMemberRepo.return_value.get_memberships_for_user = AsyncMock(
+            return_value=[]
+        )
+
+        mock_session = AsyncMock()
+        result = await get_projects_for_user(mock_session, TEST_USER_ID)
+
+        assert result.pm_projects == []
+        assert result.member_projects == []
+
+    @patch("app.services.project_service.MemberRepository")
+    @patch("app.services.project_service.ProjectRepository")
+    async def test_get_roles_for_project_success(self, MockProjRepo, MockMemberRepo):
+        from app.services.project_service import get_roles_for_project
+
+        proj_repo = MockProjRepo.return_value
+        proj_repo.get_by_id = AsyncMock(return_value=StubProject())
+
+        member_repo = MockMemberRepo.return_value
+        member_repo.is_member = AsyncMock(return_value=True)
+        stub_roles = [
+            StubProjectRole(),
+            StubProjectRole(code="DEVELOPER", project_id=TEST_PROJECT_ID),
+        ]
+        member_repo.get_roles_for_project = AsyncMock(return_value=stub_roles)
+
+        mock_session = AsyncMock()
+        result = await get_roles_for_project(
+            mock_session, TEST_PROJECT_ID, TEST_USER_ID
+        )
+
+        assert result == stub_roles
+        member_repo.get_roles_for_project.assert_awaited_once_with(TEST_PROJECT_ID)
+
+    @patch("app.services.project_service.MemberRepository")
+    @patch("app.services.project_service.ProjectRepository")
+    async def test_get_roles_for_project_not_found(self, MockProjRepo, MockMemberRepo):
+        from app.services.project_service import get_roles_for_project
+
+        MockProjRepo.return_value.get_by_id = AsyncMock(return_value=None)
+
+        mock_session = AsyncMock()
+        with pytest.raises(ProjectNotFoundException):
+            await get_roles_for_project(mock_session, TEST_PROJECT_ID, TEST_USER_ID)
+
+    @patch("app.services.project_service.MemberRepository")
+    @patch("app.services.project_service.ProjectRepository")
+    async def test_get_roles_for_project_not_member(self, MockProjRepo, MockMemberRepo):
+        from app.services.project_service import get_roles_for_project
+
+        MockProjRepo.return_value.get_by_id = AsyncMock(return_value=StubProject())
+        MockMemberRepo.return_value.is_member = AsyncMock(return_value=False)
+
+        mock_session = AsyncMock()
+        with pytest.raises(ProjectNotFoundException):
+            await get_roles_for_project(mock_session, TEST_PROJECT_ID, TEST_USER_ID)
+
+    @patch("app.services.project_service.MemberRepository")
+    @patch("app.services.project_service.ProjectRepository")
+    async def test_get_roles_for_deleted_project_raises_404(
+        self, MockProjRepo, MockMemberRepo
+    ):
+        from app.services.project_service import get_roles_for_project
+
+        MockProjRepo.return_value.get_by_id = AsyncMock(
+            return_value=StubProject(is_deleted=True)
+        )
+
+        mock_session = AsyncMock()
+        with pytest.raises(ProjectNotFoundException):
+            await get_roles_for_project(mock_session, TEST_PROJECT_ID, TEST_USER_ID)
 
 
 # ===================================================================

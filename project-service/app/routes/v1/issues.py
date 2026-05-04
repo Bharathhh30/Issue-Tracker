@@ -11,12 +11,45 @@ from app.dependencies.auth import CurrentUser, get_current_user
 from app.dependencies.issues import IssueFilterParams
 from app.redis.client import get_redis
 from app.repositories.issue_repo import _UNSET
-from app.schemas.issue import IssueCreate, IssueListItem, IssueResponse, IssueUpdate
+from app.schemas.issue import (
+    IssueCreate,
+    IssueListItem,
+    IssuePriorityDetail,
+    IssueResponse,
+    IssueStatusDetail,
+    IssueUpdate,
+)
 from app.schemas.response import DataResponse, PaginatedResponse
 from app.services import issue_service
 from app.services.user_enrichment import resolve_usernames
 
 router = APIRouter(prefix="/issues", tags=["issues"])
+
+
+@router.get(
+    "/statuses",
+    response_model=DataResponse[list[IssueStatusDetail]],
+)
+async def list_statuses(
+    session: AsyncSession = Depends(get_db),
+) -> DataResponse[list[IssueStatusDetail]]:
+    """Return all issue statuses sorted by sort_order. Read-only, no auth required."""
+    statuses = await issue_service.get_all_statuses(session)
+    return DataResponse(data=[IssueStatusDetail.model_validate(s) for s in statuses])
+
+
+@router.get(
+    "/priorities",
+    response_model=DataResponse[list[IssuePriorityDetail]],
+)
+async def list_priorities(
+    session: AsyncSession = Depends(get_db),
+) -> DataResponse[list[IssuePriorityDetail]]:
+    """Return all issue priorities sorted by sort_order. Read-only, no auth required."""
+    priorities = await issue_service.get_all_priorities(session)
+    return DataResponse(
+        data=[IssuePriorityDetail.model_validate(p) for p in priorities]
+    )
 
 
 def _collect_user_ids_from_issue(issue: IssueResponse) -> set[uuid.UUID]:
