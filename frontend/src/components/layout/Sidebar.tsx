@@ -4,14 +4,7 @@ import { SIDEBAR_COLLAPSED_KEY } from "@/lib/constants";
 import { ease } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { motion } from "framer-motion";
-import {
-  ChevronLeft,
-  ChevronRight,
-  CircleDot,
-  FolderKanban,
-  LayoutDashboard,
-  Settings,
-} from "lucide-react";
+import { CircleDot, FolderKanban, LayoutDashboard, Settings } from "lucide-react";
 import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 
@@ -29,16 +22,10 @@ const navItems: NavItem[] = [
 ];
 
 const Sidebar = () => {
-  const [collapsed, setCollapsed] = useState(() => {
+  const [collapsed] = useState(() => {
     return localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "true";
   });
   const location = useLocation();
-
-  const toggleCollapsed = () => {
-    const next = !collapsed;
-    setCollapsed(next);
-    localStorage.setItem(SIDEBAR_COLLAPSED_KEY, String(next));
-  };
 
   return (
     <aside
@@ -87,18 +74,6 @@ const Sidebar = () => {
           );
         })}
       </nav>
-
-      {/* Collapse toggle */}
-      <div className="px-3 py-4 border-t border-zinc-200 dark:border-zinc-800">
-        <button
-          type="button"
-          onClick={toggleCollapsed}
-          className="flex w-full items-center justify-center rounded-lg p-2 text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800/50 transition-colors"
-          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-        >
-          {collapsed ? <ChevronRight className="size-4" /> : <ChevronLeft className="size-4" />}
-        </button>
-      </div>
     </aside>
   );
 };
