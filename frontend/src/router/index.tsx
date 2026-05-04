@@ -6,6 +6,7 @@ import RegisterPage from "@/pages/auth/RegisterPage";
 import ResetPasswordPage from "@/pages/auth/ResetPasswordPage";
 import ProfilePage from "@/pages/profile/ProfilePage";
 import HomePage from "@/pages/projects/HomePage";
+import IssueDetailPage from "@/pages/projects/IssueDetailPage";
 import ProjectDetailPage from "@/pages/projects/ProjectDetailPage";
 import SecuritySettingsPage from "@/pages/settings/SecuritySettingsPage";
 import { createBrowserRouter } from "react-router-dom";
@@ -23,6 +24,7 @@ export const router = createBrowserRouter([
         children: [
           { index: true, element: <HomePage /> },
           { path: "projects/:projectId", element: <ProjectDetailPage /> },
+          { path: "projects/:projectId/issues/:issueId", element: <IssueDetailPage /> },
           { path: "profile", element: <ProfilePage /> },
           { path: "settings/security", element: <SecuritySettingsPage /> },
         ],
