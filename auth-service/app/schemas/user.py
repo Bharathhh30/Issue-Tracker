@@ -64,6 +64,12 @@ class UserListItem(BaseModel):
     display_name: str | None
 
 
+class UserListResponse(BaseModel):
+    """Wrapper for GET /users — consistent { data: [...] } format."""
+
+    data: list[UserListItem]
+
+
 class UpdateProfileRequest(BaseModel):
     """Request body for PUT /users/me — partial profile update.
 
