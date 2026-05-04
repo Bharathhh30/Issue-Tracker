@@ -68,6 +68,11 @@ class UpdateMemberRoleRequest(BaseModel):
     role_id: uuid.UUID
 
 
+class CreateRoleRequest(BaseModel):
+    code: str = Field(..., min_length=1, max_length=50, pattern=r"^[A-Z_]+$")
+    label: str = Field(..., min_length=1, max_length=100)
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # User projects response
 # ─────────────────────────────────────────────────────────────────────────────
