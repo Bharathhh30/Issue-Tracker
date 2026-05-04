@@ -1,3 +1,5 @@
+import logging
+import traceback
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
@@ -8,6 +10,9 @@ from fastapi.responses import JSONResponse
 from app.exceptions import ProjectServiceBaseException
 from app.redis.client import close_redis_pool, init_redis_pool
 from app.routes.v1 import router as v1_router
+
+logger = logging.getLogger("project-service")
+logging.basicConfig(level=logging.DEBUG)
 
 
 @asynccontextmanager
@@ -61,6 +66,21 @@ async def validation_error_handler(
 
 
 app.include_router(v1_router, prefix="/api")
+
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+    logger.error(
+        "Unhandled error on %s %s: %s\n%s",
+        request.method,
+        request.url.path,
+        exc,
+        traceback.format_exc(),
+    )
+    return JSONResponse(
+        status_code=500,
+        content={"error": {"message": "Internal server error."}},
+    )
 
 
 @app.get("/health")
