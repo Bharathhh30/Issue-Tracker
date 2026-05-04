@@ -1,3 +1,4 @@
+import IssueForm, { type IssueFormData } from "@/components/issues/IssueForm";
 import PageWrapper from "@/components/motion/PageWrapper";
 import {
   AlertDialog,
@@ -11,34 +12,19 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Calendar } from "@/components/ui/calendar";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { useDeleteIssue } from "@/hooks/useDeleteIssue";
 import { useIssue } from "@/hooks/useIssue";
-import { useIssuePriorities } from "@/hooks/useIssuePriorities";
-import { useIssueStatuses } from "@/hooks/useIssueStatuses";
 import { useUpdateIssue } from "@/hooks/useUpdateIssue";
 import { queryKeys } from "@/lib/queryKeys";
-import { cn } from "@/lib/utils";
 import { issueService } from "@/services/issue.service";
-import type { UpdateIssuePayload } from "@/types/issue";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import MDEditor from "@uiw/react-md-editor";
 import { format, parseISO } from "date-fns";
 import {
   AlertCircle,
   ArrowLeft,
-  Calendar as CalendarIcon,
   Edit,
   Loader2,
   PanelRightClose,
@@ -50,30 +36,16 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 
-interface EditFormData {
-  title: string;
-  description: string;
-  status_id: string;
-  priority_id: string;
-  story_points: number | undefined;
-  due_date: Date | undefined;
-}
-
 const IssueDetailPage = () => {
-  const { projectId, issueId } = useParams<{ projectId: string; issueId: string }>();
+  const { projectId, issueId } = useParams<{
+    projectId: string;
+    issueId: string;
+  }>();
   const navigate = useNavigate();
   const { resolvedTheme } = useTheme();
   const [isEditing, setIsEditing] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
-  const [formData, setFormData] = useState<EditFormData>({
-    title: "",
-    description: "",
-    status_id: "",
-    priority_id: "",
-    story_points: undefined,
-    due_date: undefined,
-  });
   const queryClient = useQueryClient();
 
   const { data: issue, isLoading, isError, error } = useIssue(issueId ?? "");
@@ -82,8 +54,6 @@ const IssueDetailPage = () => {
   useEffect(() => {
     setLiveDescription(issue?.description ?? "");
   }, [issue?.description]);
-  const { data: statuses = [] } = useIssueStatuses();
-  const { data: priorities = [] } = useIssuePriorities();
 
   const updateIssue = useUpdateIssue(issueId ?? "", {
     onSuccess: () => {
@@ -123,62 +93,24 @@ const IssueDetailPage = () => {
     checkboxMutation.mutate({ description: newDescription });
   };
 
-  const handleEdit = () => {
-    if (issue) {
-      setFormData({
-        title: issue.title,
-        description: issue.description ?? "",
-        status_id: issue.status.id,
-        priority_id: issue.priority.id,
-        story_points: issue.story_points ?? undefined,
-        due_date: issue.due_date ? parseISO(issue.due_date) : undefined,
-      });
-      setIsEditing(true);
-    }
-  };
-
-  const handleCancel = () => {
-    setIsEditing(false);
-    setFormData({
-      title: "",
-      description: "",
-      status_id: "",
-      priority_id: "",
-      story_points: undefined,
-      due_date: undefined,
+  const handleFormSubmit = async (data: IssueFormData) => {
+    await updateIssue.mutateAsync({
+      title: data.title,
+      description: data.description || null,
+      status_id: data.status_id,
+      priority_id: data.priority_id,
+      assignee_id: data.assignee_id ?? null,
+      story_points: data.story_points ?? null,
+      due_date: data.due_date ? format(data.due_date, "yyyy-MM-dd") : null,
+      existing_tag_ids: data.existing_tag_ids ?? [],
+      new_tags: data.new_tags ?? [],
     });
-  };
-
-  const handleSave = () => {
-    if (!issue || !issueId) return;
-
-    const payload: UpdateIssuePayload = {};
-
-    if (formData.title !== issue.title) payload.title = formData.title;
-    if (formData.description !== (issue.description ?? "")) {
-      payload.description = formData.description || null;
-    }
-    if (formData.status_id !== issue.status.id) payload.status_id = formData.status_id;
-    if (formData.priority_id !== issue.priority.id) payload.priority_id = formData.priority_id;
-    if (formData.story_points !== issue.story_points) {
-      payload.story_points = formData.story_points ?? null;
-    }
-    if (formData.due_date !== (issue.due_date ? parseISO(issue.due_date) : undefined)) {
-      payload.due_date = formData.due_date ? format(formData.due_date, "yyyy-MM-dd") : null;
-    }
-
-    // Only update if there are changes
-    if (Object.keys(payload).length === 0) {
-      setIsEditing(false);
-      return;
-    }
-
-    updateIssue.mutate(payload);
+    setIsEditing(false);
   };
 
   const handleDelete = () => {
     if (issueId) {
-      deleteIssue.mutate(issueId);
+      deleteIssue.mutate();
     }
   };
 
@@ -234,19 +166,7 @@ const IssueDetailPage = () => {
               {issue.issue_key}
             </Badge>
           )}
-          {isEditing ? (
-            <div className="space-y-2">
-              <Label className="text-xs font-medium text-zinc-600 dark:text-zinc-400 tracking-wide uppercase">
-                Title
-              </Label>
-              <Input
-                value={formData.title}
-                onChange={(e) => setFormData((prev) => ({ ...prev, title: e.target.value }))}
-                className="text-2xl font-display h-12 bg-zinc-50 border-zinc-200 focus-visible:ring-amber-500 focus-visible:border-amber-500 transition-all duration-150 dark:bg-zinc-800 dark:border-zinc-700"
-                placeholder="Enter issue title..."
-              />
-            </div>
-          ) : (
+          {!isEditing && (
             <h1 className="text-4xl font-display font-normal text-foreground leading-tight">
               {issue.title}
             </h1>
@@ -268,29 +188,10 @@ const IssueDetailPage = () => {
             )}
           </Button>
 
-          {isEditing ? (
+          {!isEditing && (
             <>
               <Button
-                onClick={handleSave}
-                disabled={updateIssue.isPending}
-                className="bg-amber-600 hover:bg-amber-700 active:bg-amber-800 text-white shadow-sm hover:shadow-md transition-all duration-150 hover:scale-[1.02] active:scale-[0.98]"
-              >
-                {updateIssue.isPending && <Loader2 className="size-4 animate-spin mr-2" />}
-                Save
-              </Button>
-              <Button
-                onClick={handleCancel}
-                variant="outline"
-                disabled={updateIssue.isPending}
-                className="border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-800 shadow-sm hover:shadow transition-all duration-150 dark:border-zinc-700 dark:bg-zinc-800 dark:hover:bg-zinc-750 dark:text-zinc-200"
-              >
-                Cancel
-              </Button>
-            </>
-          ) : (
-            <>
-              <Button
-                onClick={handleEdit}
+                onClick={() => setIsEditing(true)}
                 variant="outline"
                 className="border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-800 shadow-sm hover:shadow transition-all duration-150 dark:border-zinc-700 dark:bg-zinc-800 dark:hover:bg-zinc-750 dark:text-zinc-200"
               >
@@ -311,24 +212,34 @@ const IssueDetailPage = () => {
       </div>
 
       {/* Layout */}
-      <div className="flex gap-6 items-start">
-        {/* Main Content - Description */}
-        <div className="flex-1 min-w-0 space-y-4">
-          <div>
-            <Label className="text-xs font-medium text-zinc-600 dark:text-zinc-400 tracking-wide uppercase mb-3 block">
-              Description
-            </Label>
-            {isEditing ? (
-              <div data-color-mode={resolvedTheme === "dark" ? "dark" : "light"}>
-                <MDEditor
-                  value={formData.description}
-                  onChange={(val) => setFormData((prev) => ({ ...prev, description: val ?? "" }))}
-                  preview="live"
-                  height={300}
-                  data-color-mode={resolvedTheme === "dark" ? "dark" : "light"}
-                />
-              </div>
-            ) : (
+      {isEditing ? (
+        <IssueForm
+          mode="edit"
+          projectId={projectId ?? ""}
+          defaultValues={{
+            title: issue.title,
+            description: issue.description ?? "",
+            status_id: issue.status.id,
+            priority_id: issue.priority.id,
+            assignee_id: issue.assignee_id ?? undefined,
+            story_points: issue.story_points ?? undefined,
+            due_date: issue.due_date ? parseISO(issue.due_date) : undefined,
+            existing_tag_ids: issue.tags?.map((t) => t.id) ?? [],
+            new_tags: [],
+          }}
+          onSubmit={handleFormSubmit}
+          isPending={updateIssue.isPending}
+          onCancel={() => setIsEditing(false)}
+          submitLabel="Save Changes"
+        />
+      ) : (
+        <div className="flex gap-6 items-start">
+          {/* Main Content - Description */}
+          <div className="flex-1 min-w-0 space-y-4">
+            <div>
+              <Label className="text-xs font-medium text-zinc-600 dark:text-zinc-400 tracking-wide uppercase mb-3 block">
+                Description
+              </Label>
               <div className="bg-muted/30 rounded-lg border p-4">
                 <div
                   data-color-mode={resolvedTheme === "dark" ? "dark" : "light"}
@@ -369,80 +280,24 @@ const IssueDetailPage = () => {
                   })()}
                 </div>
               </div>
-            )}
+            </div>
           </div>
-        </div>
 
-        {/* Sidebar - Metadata */}
-        {sidebarOpen && (
-          <div className="w-80 shrink-0 sticky top-6">
-            <div className="bg-white border border-zinc-200 rounded-2xl p-6 shadow-[0_1px_4px_rgba(0,0,0,0.06)] dark:bg-zinc-900 dark:border-zinc-800 dark:shadow-none">
-              {/* Status */}
-              {isEditing ? (
-                <div className="space-y-2 py-2">
-                  <Label className="text-xs font-medium text-zinc-600 dark:text-zinc-400 tracking-wide uppercase">
-                    Status
-                  </Label>
-                  <Select
-                    value={formData.status_id}
-                    onValueChange={(value) =>
-                      setFormData((prev) => ({ ...prev, status_id: value }))
-                    }
-                  >
-                    <SelectTrigger className="h-9 bg-zinc-50 border-zinc-200 focus:ring-amber-500 focus:border-amber-500 dark:bg-zinc-800 dark:border-zinc-700">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {statuses.map((status) => (
-                        <SelectItem key={status.id} value={status.id}>
-                          {status.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              ) : (
+          {/* Sidebar - Metadata */}
+          {sidebarOpen && (
+            <div className="w-80 shrink-0 sticky top-6">
+              <div className="bg-white border border-zinc-200 rounded-2xl p-6 shadow-[0_1px_4px_rgba(0,0,0,0.06)] dark:bg-zinc-900 dark:border-zinc-800 dark:shadow-none">
+                {/* Status */}
                 <div className="flex items-center justify-between py-2">
                   <span className="text-xs text-muted-foreground">Status</span>
                   <Badge variant="secondary" className="text-xs font-medium">
                     {issue.status.label}
                   </Badge>
                 </div>
-              )}
 
-              <Separator />
+                <Separator />
 
-              {/* Priority */}
-              {isEditing ? (
-                <div className="space-y-2 py-2">
-                  <Label className="text-xs font-medium text-zinc-600 dark:text-zinc-400 tracking-wide uppercase">
-                    Priority
-                  </Label>
-                  <Select
-                    value={formData.priority_id}
-                    onValueChange={(value) =>
-                      setFormData((prev) => ({ ...prev, priority_id: value }))
-                    }
-                  >
-                    <SelectTrigger className="h-9 bg-zinc-50 border-zinc-200 focus:ring-amber-500 focus:border-amber-500 dark:bg-zinc-800 dark:border-zinc-700">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {priorities.map((priority) => (
-                        <SelectItem key={priority.id} value={priority.id}>
-                          <div className="flex items-center gap-2">
-                            <span
-                              className="size-2 rounded-full inline-block shrink-0"
-                              style={{ backgroundColor: priority.color_hex }}
-                            />
-                            {priority.label}
-                          </div>
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              ) : (
+                {/* Priority */}
                 <div className="flex items-center justify-between py-2">
                   <span className="text-xs text-muted-foreground">Priority</span>
                   <div className="flex items-center gap-1.5">
@@ -453,106 +308,44 @@ const IssueDetailPage = () => {
                     <span className="text-sm font-medium">{issue.priority.label}</span>
                   </div>
                 </div>
-              )}
 
-              <Separator />
+                <Separator />
 
-              {/* Reporter */}
-              <div className="flex items-center justify-between py-2">
-                <span className="text-xs text-muted-foreground">Reporter</span>
-                <span className="text-sm font-mono text-muted-foreground">
-                  {issue.reporter_id.slice(0, 8)}…
-                </span>
-              </div>
-
-              <Separator />
-
-              {/* Assignee */}
-              <div className="flex items-center justify-between py-2">
-                <span className="text-xs text-muted-foreground">Assignee</span>
-                <span className="text-sm">
-                  {issue.assignee_id ? (
-                    <span className="font-mono text-muted-foreground">
-                      {issue.assignee_id.slice(0, 8)}…
-                    </span>
-                  ) : (
-                    <span className="text-muted-foreground italic">Unassigned</span>
-                  )}
-                </span>
-              </div>
-
-              <Separator />
-
-              {/* Story Points */}
-              {isEditing ? (
-                <div className="space-y-2 py-2">
-                  <Label className="text-xs font-medium text-zinc-600 dark:text-zinc-400 tracking-wide uppercase">
-                    Story Points
-                  </Label>
-                  <Select
-                    value={formData.story_points?.toString() ?? "none"}
-                    onValueChange={(value) =>
-                      setFormData((prev) => ({
-                        ...prev,
-                        story_points: value === "none" ? undefined : Number.parseInt(value),
-                      }))
-                    }
-                  >
-                    <SelectTrigger className="h-9 bg-zinc-50 border-zinc-200 focus:ring-amber-500 focus:border-amber-500 dark:bg-zinc-800 dark:border-zinc-700">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="none">None</SelectItem>
-                      <SelectItem value="1">1</SelectItem>
-                      <SelectItem value="2">2</SelectItem>
-                      <SelectItem value="3">3</SelectItem>
-                      <SelectItem value="5">5</SelectItem>
-                      <SelectItem value="8">8</SelectItem>
-                      <SelectItem value="13">13</SelectItem>
-                    </SelectContent>
-                  </Select>
+                {/* Reporter */}
+                <div className="flex items-center justify-between py-2">
+                  <span className="text-xs text-muted-foreground">Reporter</span>
+                  <span className="text-sm font-mono text-muted-foreground">
+                    {issue.reporter_id.slice(0, 8)}…
+                  </span>
                 </div>
-              ) : (
+
+                <Separator />
+
+                {/* Assignee */}
+                <div className="flex items-center justify-between py-2">
+                  <span className="text-xs text-muted-foreground">Assignee</span>
+                  <span className="text-sm">
+                    {issue.assignee_id ? (
+                      `${issue.assignee_id.slice(0, 8)}…`
+                    ) : (
+                      <span className="text-muted-foreground italic">Unassigned</span>
+                    )}
+                  </span>
+                </div>
+
+                <Separator />
+
+                {/* Story Points */}
                 <div className="flex items-center justify-between py-2">
                   <span className="text-xs text-muted-foreground">Story Points</span>
                   <span className="text-sm font-medium">
                     {issue.story_points ?? <span className="text-muted-foreground">—</span>}
                   </span>
                 </div>
-              )}
 
-              <Separator />
+                <Separator />
 
-              {/* Due Date */}
-              {isEditing ? (
-                <div className="space-y-2 py-2">
-                  <Label className="text-xs font-medium text-zinc-600 dark:text-zinc-400 tracking-wide uppercase">
-                    Due Date
-                  </Label>
-                  <Popover>
-                    <PopoverTrigger asChild>
-                      <Button
-                        variant="outline"
-                        className={cn(
-                          "w-full justify-start text-left font-normal h-9 bg-zinc-50 border-zinc-200 focus-visible:ring-amber-500 focus-visible:border-amber-500 transition-all duration-150 dark:bg-zinc-800 dark:border-zinc-700",
-                          !formData.due_date && "text-muted-foreground"
-                        )}
-                      >
-                        <CalendarIcon className="mr-2 size-4" />
-                        {formData.due_date ? format(formData.due_date, "PPP") : "Pick a date"}
-                      </Button>
-                    </PopoverTrigger>
-                    <PopoverContent className="w-auto p-3" align="start">
-                      <Calendar
-                        mode="single"
-                        selected={formData.due_date}
-                        onSelect={(date) => setFormData((prev) => ({ ...prev, due_date: date }))}
-                        initialFocus
-                      />
-                    </PopoverContent>
-                  </Popover>
-                </div>
-              ) : (
+                {/* Due Date */}
                 <div className="flex items-center justify-between py-2">
                   <span className="text-xs text-muted-foreground">Due Date</span>
                   <span className="text-sm">
@@ -563,31 +356,31 @@ const IssueDetailPage = () => {
                     )}
                   </span>
                 </div>
-              )}
 
-              <Separator />
+                <Separator />
 
-              {/* Created */}
-              <div className="flex items-center justify-between py-2">
-                <span className="text-xs text-muted-foreground">Created</span>
-                <span className="text-sm text-muted-foreground">
-                  {formatDate(issue.created_at)}
-                </span>
-              </div>
+                {/* Created */}
+                <div className="flex items-center justify-between py-2">
+                  <span className="text-xs text-muted-foreground">Created</span>
+                  <span className="text-sm text-muted-foreground">
+                    {formatDate(issue.created_at)}
+                  </span>
+                </div>
 
-              <Separator />
+                <Separator />
 
-              {/* Updated */}
-              <div className="flex items-center justify-between py-2">
-                <span className="text-xs text-muted-foreground">Updated</span>
-                <span className="text-sm text-muted-foreground">
-                  {formatDate(issue.updated_at)}
-                </span>
+                {/* Updated */}
+                <div className="flex items-center justify-between py-2">
+                  <span className="text-xs text-muted-foreground">Updated</span>
+                  <span className="text-sm text-muted-foreground">
+                    {formatDate(issue.updated_at)}
+                  </span>
+                </div>
               </div>
             </div>
-          </div>
-        )}
-      </div>
+          )}
+        </div>
+      )}
 
       {/* Delete Confirmation Dialog */}
       <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
