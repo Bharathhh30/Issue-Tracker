@@ -472,7 +472,9 @@ const IssueDetailPage = () => {
                 <span className="text-xs text-muted-foreground">Assignee</span>
                 <span className="text-sm">
                   {issue.assignee_id ? (
-                    `${issue.assignee_id.slice(0, 8)}…`
+                    <span className="font-mono text-muted-foreground">
+                      {issue.assignee_id.slice(0, 8)}…
+                    </span>
                   ) : (
                     <span className="text-muted-foreground italic">Unassigned</span>
                   )}
