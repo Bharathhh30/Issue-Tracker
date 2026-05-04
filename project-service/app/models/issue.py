@@ -137,6 +137,9 @@ class Tag(Base):
         ForeignKey("projects.id", ondelete="CASCADE"),
         nullable=False,
     )
+    color_hex: Mapped[str] = mapped_column(
+        String(7), server_default=text("'#6B7280'"), nullable=False
+    )
 
     # Relationships
     issue_tags: Mapped[list["IssueTag"]] = relationship(back_populates="tag")
