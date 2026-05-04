@@ -158,6 +158,29 @@ class ProjectRoleNotSeededException(ProjectServiceBaseException):
         super().__init__(message="PROJECT_MANAGER role not found. Run migrations.")
 
 
+class MemberNotFoundException(ProjectServiceBaseException):
+    """Raised when a target user is not a member of the given project.
+
+    Args:
+        user_id (str | None): UUID of the user that was not found.
+    """
+
+    status_code = 404
+
+    def __init__(self, user_id: str | None = None) -> None:
+        detail = f"user_id={user_id}" if user_id else None
+        super().__init__(message="Member not found in this project.", detail=detail)
+
+
+class CannotModifySelfException(ProjectServiceBaseException):
+    """Raised when a PROJECT_MANAGER tries to update or remove their own membership."""
+
+    status_code = 400
+
+    def __init__(self) -> None:
+        super().__init__(message="You cannot modify your own project membership.")
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # Issue exceptions
 # ─────────────────────────────────────────────────────────────────────────────
@@ -224,5 +247,21 @@ class InsufficientPermissionException(ProjectServiceBaseException):
         detail = f"action={action}" if action else None
         super().__init__(
             message="You do not have permission to perform this action.",
+            detail=detail,
+        )
+
+
+class InvalidTagException(ProjectServiceBaseException):
+    """Raised when one or more tag IDs are invalid or do not belong to the project.
+
+    Args:
+        detail (str | None): Optional context (e.g. the invalid IDs).
+    """
+
+    status_code = 400
+
+    def __init__(self, detail: str | None = None) -> None:
+        super().__init__(
+            message="One or more tag IDs are invalid or do not belong to this project.",
             detail=detail,
         )

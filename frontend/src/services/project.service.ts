@@ -1,5 +1,6 @@
 import { apiClient } from "@/lib/api-client";
 import type {
+  AddMemberPayload,
   CreateProjectPayload,
   DataResponse,
   Project,
@@ -7,11 +8,17 @@ import type {
   ProjectMember,
   ProjectRole,
   UpdateProjectPayload,
+  UserProjectsResponse,
 } from "@/types/project";
 
 export const projectService = {
   list: async (): Promise<ProjectListItem[]> => {
     const { data } = await apiClient.get<DataResponse<ProjectListItem[]>>("/api/v1/projects");
+    return data.data;
+  },
+
+  getMyProjects: async (): Promise<UserProjectsResponse> => {
+    const { data } = await apiClient.get<DataResponse<UserProjectsResponse>>("/api/v1/projects/me");
     return data.data;
   },
 
