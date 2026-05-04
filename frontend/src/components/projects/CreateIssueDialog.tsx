@@ -211,7 +211,7 @@ const CreateIssueDialog = ({
 
             {/* Two-column row: Story Points and Due Date */}
             <div className="grid grid-cols-2 gap-4">
-              {/* Story Points — existing field, keep as-is */}
+              {/* Story Points */}
               <div className="space-y-2">
                 <Label className="text-xs font-medium text-zinc-600 dark:text-zinc-400 tracking-wide uppercase">
                   Story Points
