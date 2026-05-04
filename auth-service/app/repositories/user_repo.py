@@ -79,6 +79,17 @@ class UserRepository:
         result = await self.session.execute(select(User).where(User.id.in_(user_ids)))
         return list(result.scalars().all())
 
+    async def get_all_active(self) -> list[User]:
+        """Fetch all active users ordered by username.
+
+        Returns:
+            List of active User instances sorted alphabetically by username.
+        """
+        result = await self.session.execute(
+            select(User).where(User.is_active.is_(True)).order_by(User.username)
+        )
+        return list(result.scalars().all())
+
     async def create(
         self,
         email: str,
