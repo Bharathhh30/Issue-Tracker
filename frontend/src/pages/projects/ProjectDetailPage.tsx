@@ -42,7 +42,8 @@ const ProjectDetailPage = () => {
   const navigate = useNavigate();
   const { data: project, isLoading, isError, error, refetch } = useProject(projectId || "");
   const { data: owner } = useUser(project?.owner_id ?? "");
-  const { data: issues = [], isLoading: issuesLoading } = useIssues(projectId);
+  const { data: issuesResponse, isLoading: issuesLoading } = useIssues(projectId);
+  const issues = issuesResponse?.data ?? [];
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [createIssueOpen, setCreateIssueOpen] = useState(false);
