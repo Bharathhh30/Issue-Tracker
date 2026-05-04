@@ -51,6 +51,15 @@ export interface DataResponse<T> {
   message: string;
 }
 
+export interface ProjectSummary {
+  id: string;
+  name: string;
+  description: string | null;
+  created_at: string;
+  owner_id: string;
+  owner_name: string | null;
+}
+
 export interface UserProjectsResponse {
   user_id: string;
   username: string | null;
@@ -58,21 +67,7 @@ export interface UserProjectsResponse {
   member_projects: ProjectSummary[];
 }
 
-export interface ProjectRole {
-  id: string;
-  name: string;
-}
-
-export interface ProjectMember {
-  id: string;
-  username: string;
-  display_name: string | null;
-  avatar_url?: string | null;
-}
-
 export interface AddMemberPayload {
   user_id: string;
   role_id: string;
 }
-
-export type { DataResponse };
