@@ -11,6 +11,7 @@ from app.redis.client import get_redis
 from app.schemas.issue import TagResponse
 from app.schemas.project import (
     AddMemberRequest,
+    CreateRoleRequest,
     ProjectCreate,
     ProjectListResponse,
     ProjectMemberResponse,
@@ -174,6 +175,28 @@ async def get_project_roles(
     """
     roles = await project_service.get_roles_for_project(session, project_id, user.id)
     return DataResponse(data=[ProjectRoleResponse.model_validate(r) for r in roles])
+
+
+@router.post(
+    "/{project_id}/roles",
+    response_model=DataResponse[ProjectRoleResponse],
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_project_role(
+    project_id: uuid.UUID,
+    body: CreateRoleRequest,
+    user: CurrentUser = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+) -> DataResponse[ProjectRoleResponse]:
+    """Create a new project-scoped role. Requires PROJECT_MANAGER role."""
+    role = await project_service.create_role(
+        session,
+        project_id=project_id,
+        code=body.code,
+        label=body.label,
+        current_user_id=user.id,
+    )
+    return DataResponse(data=ProjectRoleResponse.model_validate(role))
 
 
 @router.post(
