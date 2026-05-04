@@ -35,7 +35,7 @@ def upgrade() -> None:
             server_default=sa.text("false"),
         ),
         sa.Column(
-            "can_manage_members",
+            "can_delete_issues",
             sa.Boolean(),
             nullable=False,
             server_default=sa.text("false"),

@@ -4,10 +4,12 @@ from dataclasses import dataclass, field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.exceptions import (
+    CannotModifySelfException,
     DatabaseException,
     DatabaseIntegrityException,
     DuplicateKeyPrefixException,
     MemberAlreadyExistsException,
+    MemberNotFoundException,
     NotProjectManagerException,
     ProjectAlreadyDeletedException,
     ProjectNotFoundException,
@@ -269,3 +271,72 @@ async def add_member(
 
     await session.refresh(member, attribute_names=["role"])
     return member
+
+
+async def update_member_role(
+    session: AsyncSession,
+    project_id: uuid.UUID,
+    target_user_id: uuid.UUID,
+    new_role_id: uuid.UUID,
+    current_user_id: uuid.UUID,
+) -> ProjectMember:
+    project_repo = ProjectRepository(session)
+    member_repo = MemberRepository(session)
+
+    project = await project_repo.get_by_id(project_id)
+    if not project or project.is_deleted:
+        raise ProjectNotFoundException(str(project_id))
+
+    await _require_project_manager(member_repo, project_id, current_user_id)
+
+    if target_user_id == current_user_id:
+        raise CannotModifySelfException()
+
+    member = await member_repo.get_member(project_id, target_user_id)
+    if not member:
+        raise MemberNotFoundException(str(target_user_id))
+
+    role = await member_repo.get_role_by_id(new_role_id, project_id=project_id)
+    if not role:
+        raise RoleNotFoundException(str(new_role_id))
+
+    member = await member_repo.update_member_role(member, new_role_id)
+
+    try:
+        await session.commit()
+    except Exception as e:
+        await session.rollback()
+        raise DatabaseException(detail=f"Commit failed: {e}") from e
+
+    return member
+
+
+async def remove_member(
+    session: AsyncSession,
+    project_id: uuid.UUID,
+    target_user_id: uuid.UUID,
+    current_user_id: uuid.UUID,
+) -> None:
+    project_repo = ProjectRepository(session)
+    member_repo = MemberRepository(session)
+
+    project = await project_repo.get_by_id(project_id)
+    if not project or project.is_deleted:
+        raise ProjectNotFoundException(str(project_id))
+
+    await _require_project_manager(member_repo, project_id, current_user_id)
+
+    if target_user_id == current_user_id:
+        raise CannotModifySelfException()
+
+    member = await member_repo.get_member(project_id, target_user_id)
+    if not member:
+        raise MemberNotFoundException(str(target_user_id))
+
+    await member_repo.delete_member(member)
+
+    try:
+        await session.commit()
+    except Exception as e:
+        await session.rollback()
+        raise DatabaseException(detail=f"Commit failed: {e}") from e

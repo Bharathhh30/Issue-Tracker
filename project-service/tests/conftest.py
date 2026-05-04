@@ -95,7 +95,7 @@ class StubProjectRole:
     label: str = "Project Manager"
     project_id: uuid.UUID | None = None
     can_write_issues: bool = True
-    can_manage_members: bool = True
+    can_delete_issues: bool = True
     can_delete_project: bool = True
 
 

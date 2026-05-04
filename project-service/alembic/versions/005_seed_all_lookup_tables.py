@@ -22,7 +22,7 @@ project_roles_table = sa.table(
     sa.column("code", sa.String),
     sa.column("label", sa.String),
     sa.column("can_write_issues", sa.Boolean),
-    sa.column("can_manage_members", sa.Boolean),
+    sa.column("can_delete_issues", sa.Boolean),
     sa.column("can_delete_project", sa.Boolean),
     sa.column("sort_order", sa.Integer),
 )
@@ -60,7 +60,7 @@ def upgrade() -> None:
                 "code": "PROJECT_MANAGER",
                 "label": "Project Manager",
                 "can_write_issues": True,
-                "can_manage_members": True,
+                "can_delete_issues": True,
                 "can_delete_project": True,
                 "sort_order": 1,
             },

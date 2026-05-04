@@ -17,6 +17,7 @@ from app.schemas.project import (
     ProjectRoleResponse,
     ProjectSummaryResponse,
     ProjectUpdate,
+    UpdateMemberRoleRequest,
     UserProjectsResponse,
 )
 from app.schemas.response import DataResponse
@@ -194,3 +195,53 @@ async def add_member(
         current_user_id=user.id,
     )
     return DataResponse(data=ProjectMemberResponse.model_validate(member))
+
+
+@router.patch(
+    "/{project_id}/members/{user_id}",
+    response_model=DataResponse[ProjectMemberResponse],
+)
+async def update_member_role(
+    project_id: uuid.UUID,
+    user_id: uuid.UUID,
+    body: UpdateMemberRoleRequest,
+    user: CurrentUser = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+) -> DataResponse[ProjectMemberResponse]:
+    """Update a member's role within a project. Requires PROJECT_MANAGER role.
+
+    Returns 400 if the caller tries to modify their own membership.
+    Returns 404 if the target user is not a member of the project.
+    """
+    member = await project_service.update_member_role(
+        session,
+        project_id=project_id,
+        target_user_id=user_id,
+        new_role_id=body.role_id,
+        current_user_id=user.id,
+    )
+    return DataResponse(data=ProjectMemberResponse.model_validate(member))
+
+
+@router.delete(
+    "/{project_id}/members/{user_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def remove_member(
+    project_id: uuid.UUID,
+    user_id: uuid.UUID,
+    user: CurrentUser = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+) -> Response:
+    """Remove a member from a project. Requires PROJECT_MANAGER role.
+
+    Returns 400 if the caller tries to remove themselves.
+    Returns 404 if the target user is not a member of the project.
+    """
+    await project_service.remove_member(
+        session,
+        project_id=project_id,
+        target_user_id=user_id,
+        current_user_id=user.id,
+    )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
