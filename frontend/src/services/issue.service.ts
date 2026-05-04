@@ -5,6 +5,7 @@ import type {
   IssueListItem,
   IssuePriorityLookup,
   IssueStatusLookup,
+  UpdateIssuePayload,
 } from "@/types/issue";
 
 export const issueService = {
@@ -35,5 +36,14 @@ export const issueService = {
   async getById(issueId: string): Promise<Issue> {
     const { data } = await apiClient.get<{ data: Issue }>(`/api/v1/issues/${issueId}`);
     return data.data;
+  },
+
+  async update(issueId: string, payload: UpdateIssuePayload): Promise<Issue> {
+    const { data } = await apiClient.patch<{ data: Issue }>(`/api/v1/issues/${issueId}`, payload);
+    return data.data;
+  },
+
+  async remove(issueId: string): Promise<void> {
+    await apiClient.delete(`/api/v1/issues/${issueId}`);
   },
 };
