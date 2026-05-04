@@ -231,6 +231,54 @@ async def delete_project(
         raise DatabaseException(detail=f"Commit failed: {e}") from e
 
 
+async def list_members(
+    session: AsyncSession,
+    project_id: uuid.UUID,
+    current_user_id: uuid.UUID,
+) -> list[ProjectMember]:
+    """Return all members of a project. Caller must be a member."""
+    project_repo = ProjectRepository(session)
+    member_repo = MemberRepository(session)
+
+    project = await project_repo.get_by_id(project_id)
+    if not project or project.is_deleted:
+        raise ProjectNotFoundException(str(project_id))
+
+    is_member = await member_repo.is_member(project_id, current_user_id)
+    if not is_member:
+        raise ProjectNotFoundException(str(project_id))
+
+    return await member_repo.get_members_by_project(project_id)
+
+
+async def create_role(
+    session: AsyncSession,
+    project_id: uuid.UUID,
+    code: str,
+    label: str,
+    current_user_id: uuid.UUID,
+) -> ProjectRole:
+    """Create a new project-scoped role. Requires PROJECT_MANAGER role."""
+    project_repo = ProjectRepository(session)
+    member_repo = MemberRepository(session)
+
+    project = await project_repo.get_by_id(project_id)
+    if not project or project.is_deleted:
+        raise ProjectNotFoundException(str(project_id))
+
+    await _require_project_manager(member_repo, project_id, current_user_id)
+
+    role = await member_repo.create_project_role(project_id, code, label)
+
+    try:
+        await session.commit()
+    except Exception as e:
+        await session.rollback()
+        raise DatabaseException(detail=f"Commit failed: {e}") from e
+
+    return role
+
+
 async def add_member(
     session: AsyncSession,
     project_id: uuid.UUID,

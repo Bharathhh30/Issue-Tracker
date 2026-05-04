@@ -185,6 +185,25 @@ class MemberRepository:
         except SQLAlchemyError as e:
             raise DatabaseException(detail=str(e)) from e
 
+    async def get_members_by_project(
+        self,
+        project_id: uuid.UUID,
+    ) -> list[ProjectMember]:
+        """Return all members for a given project, eagerly loading their roles."""
+        try:
+            stmt = (
+                select(ProjectMember)
+                .options(selectinload(ProjectMember.role))
+                .where(ProjectMember.project_id == project_id)
+                .order_by(ProjectMember.joined_at)
+            )
+            result = await self.session.execute(stmt)
+            return list(result.scalars().all())
+        except OperationalError as e:
+            raise DatabaseConnectionException(detail=str(e.orig)) from e
+        except SQLAlchemyError as e:
+            raise DatabaseException(detail=str(e)) from e
+
     async def get_memberships_for_user(
         self,
         user_id: uuid.UUID,
