@@ -5,8 +5,10 @@ from unittest.mock import AsyncMock, patch
 import pytest
 
 from app.exceptions import (
+    CannotModifySelfException,
     DuplicateKeyPrefixException,
     MemberAlreadyExistsException,
+    MemberNotFoundException,
     NotProjectManagerException,
     ProjectAlreadyDeletedException,
     ProjectNotFoundException,
@@ -1580,3 +1582,481 @@ class TestProjectUpdateSchema:
         pu = ProjectUpdate()
         assert pu.name is None
         assert pu.description is None
+
+
+# ===================================================================
+# PATCH /api/v1/projects/{project_id}/members/{user_id}
+# ===================================================================
+
+
+class TestUpdateMemberRole:
+    @patch(
+        "app.routes.v1.projects.project_service.update_member_role",
+        new_callable=AsyncMock,
+    )
+    async def test_update_role_success(self, mock_svc, client):
+        mock_svc.return_value = StubProjectMember()
+
+        resp = await client.patch(
+            f"/api/v1/projects/{TEST_PROJECT_ID}/members/{OTHER_USER_ID}",
+            json={"role_id": str(TEST_ROLE_ID)},
+        )
+
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["message"] == "Success"
+        data = body["data"]
+        assert data["user_id"] == str(OTHER_USER_ID)
+        assert data["role"]["code"] == "PROJECT_MANAGER"
+        mock_svc.assert_awaited_once()
+
+    @patch(
+        "app.routes.v1.projects.project_service.update_member_role",
+        new_callable=AsyncMock,
+    )
+    async def test_update_role_not_manager_returns_403(self, mock_svc, client):
+        mock_svc.side_effect = NotProjectManagerException()
+
+        resp = await client.patch(
+            f"/api/v1/projects/{TEST_PROJECT_ID}/members/{OTHER_USER_ID}",
+            json={"role_id": str(TEST_ROLE_ID)},
+        )
+
+        assert resp.status_code == 403
+        assert "project managers" in resp.json()["error"]["message"]
+
+    @patch(
+        "app.routes.v1.projects.project_service.update_member_role",
+        new_callable=AsyncMock,
+    )
+    async def test_update_role_self_returns_400(self, mock_svc, client):
+        mock_svc.side_effect = CannotModifySelfException()
+
+        resp = await client.patch(
+            f"/api/v1/projects/{TEST_PROJECT_ID}/members/{TEST_USER_ID}",
+            json={"role_id": str(TEST_ROLE_ID)},
+        )
+
+        assert resp.status_code == 400
+        assert "modify your own" in resp.json()["error"]["message"]
+
+    @patch(
+        "app.routes.v1.projects.project_service.update_member_role",
+        new_callable=AsyncMock,
+    )
+    async def test_update_role_member_not_found_returns_404(self, mock_svc, client):
+        mock_svc.side_effect = MemberNotFoundException(str(OTHER_USER_ID))
+
+        resp = await client.patch(
+            f"/api/v1/projects/{TEST_PROJECT_ID}/members/{OTHER_USER_ID}",
+            json={"role_id": str(TEST_ROLE_ID)},
+        )
+
+        assert resp.status_code == 404
+        assert "Member not found" in resp.json()["error"]["message"]
+
+    @patch(
+        "app.routes.v1.projects.project_service.update_member_role",
+        new_callable=AsyncMock,
+    )
+    async def test_update_role_role_not_found_returns_400(self, mock_svc, client):
+        mock_svc.side_effect = RoleNotFoundException(str(TEST_ROLE_ID))
+
+        resp = await client.patch(
+            f"/api/v1/projects/{TEST_PROJECT_ID}/members/{OTHER_USER_ID}",
+            json={"role_id": str(TEST_ROLE_ID)},
+        )
+
+        assert resp.status_code == 400
+        assert "does not exist" in resp.json()["error"]["message"]
+
+    @patch(
+        "app.routes.v1.projects.project_service.update_member_role",
+        new_callable=AsyncMock,
+    )
+    async def test_update_role_project_not_found_returns_404(self, mock_svc, client):
+        mock_svc.side_effect = ProjectNotFoundException(str(TEST_PROJECT_ID))
+
+        resp = await client.patch(
+            f"/api/v1/projects/{TEST_PROJECT_ID}/members/{OTHER_USER_ID}",
+            json={"role_id": str(TEST_ROLE_ID)},
+        )
+
+        assert resp.status_code == 404
+        assert "not found" in resp.json()["error"]["message"]
+
+    async def test_update_role_missing_role_id_returns_422(self, client):
+        resp = await client.patch(
+            f"/api/v1/projects/{TEST_PROJECT_ID}/members/{OTHER_USER_ID}",
+            json={},
+        )
+        assert resp.status_code == 422
+
+    async def test_update_role_invalid_role_id_returns_422(self, client):
+        resp = await client.patch(
+            f"/api/v1/projects/{TEST_PROJECT_ID}/members/{OTHER_USER_ID}",
+            json={"role_id": "not-a-uuid"},
+        )
+        assert resp.status_code == 422
+
+    async def test_update_role_invalid_project_id_returns_422(self, client):
+        resp = await client.patch(
+            f"/api/v1/projects/not-a-uuid/members/{OTHER_USER_ID}",
+            json={"role_id": str(TEST_ROLE_ID)},
+        )
+        assert resp.status_code == 422
+
+    async def test_update_role_invalid_user_id_returns_422(self, client):
+        resp = await client.patch(
+            f"/api/v1/projects/{TEST_PROJECT_ID}/members/not-a-uuid",
+            json={"role_id": str(TEST_ROLE_ID)},
+        )
+        assert resp.status_code == 422
+
+    async def test_update_role_no_auth_returns_401(self, unauthed_client):
+        resp = await unauthed_client.patch(
+            f"/api/v1/projects/{TEST_PROJECT_ID}/members/{OTHER_USER_ID}",
+            json={"role_id": str(TEST_ROLE_ID)},
+        )
+        assert resp.status_code in (401, 403)
+
+
+# ===================================================================
+# DELETE /api/v1/projects/{project_id}/members/{user_id}
+# ===================================================================
+
+
+class TestRemoveMember:
+    @patch(
+        "app.routes.v1.projects.project_service.remove_member",
+        new_callable=AsyncMock,
+    )
+    async def test_remove_member_success(self, mock_svc, client):
+        mock_svc.return_value = None
+
+        resp = await client.delete(
+            f"/api/v1/projects/{TEST_PROJECT_ID}/members/{OTHER_USER_ID}",
+        )
+
+        assert resp.status_code == 204
+        assert resp.content == b""
+        mock_svc.assert_awaited_once()
+
+    @patch(
+        "app.routes.v1.projects.project_service.remove_member",
+        new_callable=AsyncMock,
+    )
+    async def test_remove_member_not_manager_returns_403(self, mock_svc, client):
+        mock_svc.side_effect = NotProjectManagerException()
+
+        resp = await client.delete(
+            f"/api/v1/projects/{TEST_PROJECT_ID}/members/{OTHER_USER_ID}",
+        )
+
+        assert resp.status_code == 403
+        assert "project managers" in resp.json()["error"]["message"]
+
+    @patch(
+        "app.routes.v1.projects.project_service.remove_member",
+        new_callable=AsyncMock,
+    )
+    async def test_remove_member_self_returns_400(self, mock_svc, client):
+        mock_svc.side_effect = CannotModifySelfException()
+
+        resp = await client.delete(
+            f"/api/v1/projects/{TEST_PROJECT_ID}/members/{TEST_USER_ID}",
+        )
+
+        assert resp.status_code == 400
+        assert "modify your own" in resp.json()["error"]["message"]
+
+    @patch(
+        "app.routes.v1.projects.project_service.remove_member",
+        new_callable=AsyncMock,
+    )
+    async def test_remove_member_not_found_returns_404(self, mock_svc, client):
+        mock_svc.side_effect = MemberNotFoundException(str(OTHER_USER_ID))
+
+        resp = await client.delete(
+            f"/api/v1/projects/{TEST_PROJECT_ID}/members/{OTHER_USER_ID}",
+        )
+
+        assert resp.status_code == 404
+        assert "Member not found" in resp.json()["error"]["message"]
+
+    @patch(
+        "app.routes.v1.projects.project_service.remove_member",
+        new_callable=AsyncMock,
+    )
+    async def test_remove_member_project_not_found_returns_404(self, mock_svc, client):
+        mock_svc.side_effect = ProjectNotFoundException(str(TEST_PROJECT_ID))
+
+        resp = await client.delete(
+            f"/api/v1/projects/{TEST_PROJECT_ID}/members/{OTHER_USER_ID}",
+        )
+
+        assert resp.status_code == 404
+        assert "not found" in resp.json()["error"]["message"]
+
+    async def test_remove_member_invalid_project_id_returns_422(self, client):
+        resp = await client.delete(
+            f"/api/v1/projects/not-a-uuid/members/{OTHER_USER_ID}",
+        )
+        assert resp.status_code == 422
+
+    async def test_remove_member_invalid_user_id_returns_422(self, client):
+        resp = await client.delete(
+            f"/api/v1/projects/{TEST_PROJECT_ID}/members/not-a-uuid",
+        )
+        assert resp.status_code == 422
+
+    async def test_remove_member_no_auth_returns_401(self, unauthed_client):
+        resp = await unauthed_client.delete(
+            f"/api/v1/projects/{TEST_PROJECT_ID}/members/{OTHER_USER_ID}",
+        )
+        assert resp.status_code in (401, 403)
+
+
+# ===================================================================
+# Service unit tests — update_member_role / remove_member
+# ===================================================================
+
+
+class TestMemberManagementServiceUnit:
+    @patch("app.services.project_service.MemberRepository")
+    @patch("app.services.project_service.ProjectRepository")
+    async def test_update_member_role_happy_path(self, MockProjRepo, MockMemberRepo):
+        from app.services.project_service import update_member_role
+
+        proj_repo = MockProjRepo.return_value
+        proj_repo.get_by_id = AsyncMock(return_value=StubProject())
+
+        pm_member = StubProjectMember(
+            user_id=TEST_USER_ID,
+            role=StubProjectRole(code="PROJECT_MANAGER"),
+        )
+        target_member = StubProjectMember(user_id=OTHER_USER_ID)
+        updated_member = StubProjectMember(user_id=OTHER_USER_ID)
+
+        member_repo = MockMemberRepo.return_value
+        member_repo.get_member = AsyncMock(
+            side_effect=[pm_member, target_member]
+        )
+        member_repo.get_role_by_id = AsyncMock(return_value=StubProjectRole())
+        member_repo.update_member_role = AsyncMock(return_value=updated_member)
+
+        mock_session = AsyncMock()
+        mock_session.commit = AsyncMock()
+
+        result = await update_member_role(
+            mock_session,
+            project_id=TEST_PROJECT_ID,
+            target_user_id=OTHER_USER_ID,
+            new_role_id=TEST_ROLE_ID,
+            current_user_id=TEST_USER_ID,
+        )
+
+        assert result.user_id == OTHER_USER_ID
+        member_repo.update_member_role.assert_awaited_once_with(target_member, TEST_ROLE_ID)
+        mock_session.commit.assert_awaited_once()
+
+    @patch("app.services.project_service.MemberRepository")
+    @patch("app.services.project_service.ProjectRepository")
+    async def test_update_member_role_not_manager_raises_403(
+        self, MockProjRepo, MockMemberRepo
+    ):
+        from app.services.project_service import update_member_role
+
+        proj_repo = MockProjRepo.return_value
+        proj_repo.get_by_id = AsyncMock(return_value=StubProject())
+
+        viewer_member = StubProjectMember(
+            user_id=TEST_USER_ID,
+            role=StubProjectRole(code="VIEWER"),
+        )
+        member_repo = MockMemberRepo.return_value
+        member_repo.get_member = AsyncMock(return_value=viewer_member)
+
+        mock_session = AsyncMock()
+
+        with pytest.raises(NotProjectManagerException):
+            await update_member_role(
+                mock_session,
+                project_id=TEST_PROJECT_ID,
+                target_user_id=OTHER_USER_ID,
+                new_role_id=TEST_ROLE_ID,
+                current_user_id=TEST_USER_ID,
+            )
+
+    @patch("app.services.project_service.MemberRepository")
+    @patch("app.services.project_service.ProjectRepository")
+    async def test_update_member_role_self_raises_400(
+        self, MockProjRepo, MockMemberRepo
+    ):
+        from app.services.project_service import update_member_role
+
+        proj_repo = MockProjRepo.return_value
+        proj_repo.get_by_id = AsyncMock(return_value=StubProject())
+
+        pm_member = StubProjectMember(
+            user_id=TEST_USER_ID,
+            role=StubProjectRole(code="PROJECT_MANAGER"),
+        )
+        member_repo = MockMemberRepo.return_value
+        member_repo.get_member = AsyncMock(return_value=pm_member)
+
+        mock_session = AsyncMock()
+
+        with pytest.raises(CannotModifySelfException):
+            await update_member_role(
+                mock_session,
+                project_id=TEST_PROJECT_ID,
+                target_user_id=TEST_USER_ID,  # same as current_user_id
+                new_role_id=TEST_ROLE_ID,
+                current_user_id=TEST_USER_ID,
+            )
+
+    @patch("app.services.project_service.MemberRepository")
+    @patch("app.services.project_service.ProjectRepository")
+    async def test_update_member_role_target_not_member_raises_404(
+        self, MockProjRepo, MockMemberRepo
+    ):
+        from app.services.project_service import update_member_role
+
+        proj_repo = MockProjRepo.return_value
+        proj_repo.get_by_id = AsyncMock(return_value=StubProject())
+
+        pm_member = StubProjectMember(
+            user_id=TEST_USER_ID,
+            role=StubProjectRole(code="PROJECT_MANAGER"),
+        )
+        member_repo = MockMemberRepo.return_value
+        member_repo.get_member = AsyncMock(
+            side_effect=[pm_member, None]  # caller is PM, target not found
+        )
+        member_repo.get_role_by_id = AsyncMock(return_value=StubProjectRole())
+
+        mock_session = AsyncMock()
+
+        with pytest.raises(MemberNotFoundException):
+            await update_member_role(
+                mock_session,
+                project_id=TEST_PROJECT_ID,
+                target_user_id=OTHER_USER_ID,
+                new_role_id=TEST_ROLE_ID,
+                current_user_id=TEST_USER_ID,
+            )
+
+    @patch("app.services.project_service.MemberRepository")
+    @patch("app.services.project_service.ProjectRepository")
+    async def test_remove_member_happy_path(self, MockProjRepo, MockMemberRepo):
+        from app.services.project_service import remove_member
+
+        proj_repo = MockProjRepo.return_value
+        proj_repo.get_by_id = AsyncMock(return_value=StubProject())
+
+        pm_member = StubProjectMember(
+            user_id=TEST_USER_ID,
+            role=StubProjectRole(code="PROJECT_MANAGER"),
+        )
+        target_member = StubProjectMember(user_id=OTHER_USER_ID)
+
+        member_repo = MockMemberRepo.return_value
+        member_repo.get_member = AsyncMock(
+            side_effect=[pm_member, target_member]
+        )
+        member_repo.delete_member = AsyncMock(return_value=None)
+
+        mock_session = AsyncMock()
+        mock_session.commit = AsyncMock()
+
+        await remove_member(
+            mock_session,
+            project_id=TEST_PROJECT_ID,
+            target_user_id=OTHER_USER_ID,
+            current_user_id=TEST_USER_ID,
+        )
+
+        member_repo.delete_member.assert_awaited_once_with(target_member)
+        mock_session.commit.assert_awaited_once()
+
+    @patch("app.services.project_service.MemberRepository")
+    @patch("app.services.project_service.ProjectRepository")
+    async def test_remove_member_self_raises_400(self, MockProjRepo, MockMemberRepo):
+        from app.services.project_service import remove_member
+
+        proj_repo = MockProjRepo.return_value
+        proj_repo.get_by_id = AsyncMock(return_value=StubProject())
+
+        pm_member = StubProjectMember(
+            user_id=TEST_USER_ID,
+            role=StubProjectRole(code="PROJECT_MANAGER"),
+        )
+        member_repo = MockMemberRepo.return_value
+        member_repo.get_member = AsyncMock(return_value=pm_member)
+
+        mock_session = AsyncMock()
+
+        with pytest.raises(CannotModifySelfException):
+            await remove_member(
+                mock_session,
+                project_id=TEST_PROJECT_ID,
+                target_user_id=TEST_USER_ID,  # same as current_user_id
+                current_user_id=TEST_USER_ID,
+            )
+
+    @patch("app.services.project_service.MemberRepository")
+    @patch("app.services.project_service.ProjectRepository")
+    async def test_remove_member_target_not_member_raises_404(
+        self, MockProjRepo, MockMemberRepo
+    ):
+        from app.services.project_service import remove_member
+
+        proj_repo = MockProjRepo.return_value
+        proj_repo.get_by_id = AsyncMock(return_value=StubProject())
+
+        pm_member = StubProjectMember(
+            user_id=TEST_USER_ID,
+            role=StubProjectRole(code="PROJECT_MANAGER"),
+        )
+        member_repo = MockMemberRepo.return_value
+        member_repo.get_member = AsyncMock(
+            side_effect=[pm_member, None]  # caller is PM, target not found
+        )
+
+        mock_session = AsyncMock()
+
+        with pytest.raises(MemberNotFoundException):
+            await remove_member(
+                mock_session,
+                project_id=TEST_PROJECT_ID,
+                target_user_id=OTHER_USER_ID,
+                current_user_id=TEST_USER_ID,
+            )
+
+    @patch("app.services.project_service.MemberRepository")
+    @patch("app.services.project_service.ProjectRepository")
+    async def test_remove_member_not_manager_raises_403(
+        self, MockProjRepo, MockMemberRepo
+    ):
+        from app.services.project_service import remove_member
+
+        proj_repo = MockProjRepo.return_value
+        proj_repo.get_by_id = AsyncMock(return_value=StubProject())
+
+        dev_member = StubProjectMember(
+            user_id=TEST_USER_ID,
+            role=StubProjectRole(code="DEVELOPER"),
+        )
+        member_repo = MockMemberRepo.return_value
+        member_repo.get_member = AsyncMock(return_value=dev_member)
+
+        mock_session = AsyncMock()
+
+        with pytest.raises(NotProjectManagerException):
+            await remove_member(
+                mock_session,
+                project_id=TEST_PROJECT_ID,
+                target_user_id=OTHER_USER_ID,
+                current_user_id=TEST_USER_ID,
+            )
