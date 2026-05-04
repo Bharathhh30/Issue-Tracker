@@ -25,7 +25,7 @@ class ProjectRole(Base):
     can_write_issues: Mapped[bool] = mapped_column(
         Boolean, server_default=text("false"), nullable=False
     )
-    can_manage_members: Mapped[bool] = mapped_column(
+    can_delete_issues: Mapped[bool] = mapped_column(
         Boolean, server_default=text("false"), nullable=False
     )
     can_delete_project: Mapped[bool] = mapped_column(

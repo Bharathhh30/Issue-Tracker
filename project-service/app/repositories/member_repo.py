@@ -126,7 +126,7 @@ class MemberRepository:
         label: str,
         *,
         can_write_issues: bool = False,
-        can_manage_members: bool = False,
+        can_delete_issues: bool = False,
         can_delete_project: bool = False,
     ) -> ProjectRole:
         """Create a project-scoped role (e.g. DEVELOPER, VIEWER) for a specific project."""
@@ -136,7 +136,7 @@ class MemberRepository:
                 label=label,
                 project_id=project_id,
                 can_write_issues=can_write_issues,
-                can_manage_members=can_manage_members,
+                can_delete_issues=can_delete_issues,
                 can_delete_project=can_delete_project,
             )
             self.session.add(role)
