@@ -1,5 +1,3 @@
-import type { DataResponse } from "@/types/api";
-
 export interface Project {
   id: string;
   name: string;
