@@ -396,19 +396,27 @@ class TestGetIssue:
 # ===================================================================
 
 
+# ===================================================================
+# GET /api/v1/issues?project_id=...
+# ===================================================================
+
+
 class TestListIssues:
     @patch(
-        "app.routes.v1.issues.issue_service.list_issues_by_project",
+        "app.routes.v1.issues.issue_service.list_issues_filtered",
         new_callable=AsyncMock,
     )
     async def test_list_issues_success(self, mock_list, client):
-        mock_list.return_value = [
-            StubIssue(id=TEST_ISSUE_ID, title="Issue 1"),
-            StubIssue(
-                id=uuid.UUID("44444444-4444-4444-4444-444444444444"),
-                title="Issue 2",
-            ),
-        ]
+        mock_list.return_value = (
+            [
+                StubIssue(id=TEST_ISSUE_ID, title="Issue 1"),
+                StubIssue(
+                    id=uuid.UUID("44444444-4444-4444-4444-444444444444"),
+                    title="Issue 2",
+                ),
+            ],
+            2,
+        )
 
         resp = await client.get(
             "/api/v1/issues", params={"project_id": str(TEST_PROJECT_ID)}
@@ -417,27 +425,32 @@ class TestListIssues:
         assert resp.status_code == 200
         body = resp.json()
         assert body["message"] == "Success"
+        assert body["total"] == 2
+        assert body["has_next"] is False
         assert len(body["data"]) == 2
         assert body["data"][0]["title"] == "Issue 1"
         assert body["data"][1]["title"] == "Issue 2"
         mock_list.assert_awaited_once()
 
     @patch(
-        "app.routes.v1.issues.issue_service.list_issues_by_project",
+        "app.routes.v1.issues.issue_service.list_issues_filtered",
         new_callable=AsyncMock,
     )
     async def test_list_issues_empty(self, mock_list, client):
-        mock_list.return_value = []
+        mock_list.return_value = ([], 0)
 
         resp = await client.get(
             "/api/v1/issues", params={"project_id": str(TEST_PROJECT_ID)}
         )
 
         assert resp.status_code == 200
-        assert resp.json()["data"] == []
+        body = resp.json()
+        assert body["data"] == []
+        assert body["total"] == 0
+        assert body["has_next"] is False
 
     @patch(
-        "app.routes.v1.issues.issue_service.list_issues_by_project",
+        "app.routes.v1.issues.issue_service.list_issues_filtered",
         new_callable=AsyncMock,
     )
     async def test_list_issues_project_not_found(self, mock_list, client):
@@ -458,7 +471,7 @@ class TestListIssues:
         assert resp.status_code == 422
 
     @patch(
-        "app.routes.v1.issues.issue_service.list_issues_by_project",
+        "app.routes.v1.issues.issue_service.list_issues_filtered",
         new_callable=AsyncMock,
     )
     async def test_list_issues_not_member(self, mock_list, client):
@@ -471,12 +484,12 @@ class TestListIssues:
         assert resp.status_code == 404
 
     @patch(
-        "app.routes.v1.issues.issue_service.list_issues_by_project",
+        "app.routes.v1.issues.issue_service.list_issues_filtered",
         new_callable=AsyncMock,
     )
     async def test_list_issues_excludes_description(self, mock_list, client):
         """List endpoint uses IssueListItem which omits description."""
-        mock_list.return_value = [StubIssue(description="should not appear")]
+        mock_list.return_value = ([StubIssue(description="should not appear")], 1)
 
         resp = await client.get(
             "/api/v1/issues", params={"project_id": str(TEST_PROJECT_ID)}

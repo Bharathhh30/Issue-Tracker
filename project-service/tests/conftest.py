@@ -15,6 +15,7 @@ from app.config import Settings, get_settings
 from app.db.session import get_db
 from app.dependencies.auth import CurrentUser, get_current_user
 from app.main import app
+from app.redis.client import get_redis
 
 load_dotenv(".env.test", override=True)
 
@@ -128,9 +129,17 @@ class StubProjectMember:
 # ---------------------------------------------------------------------------
 # Authenticated client (get_current_user overridden)
 # ---------------------------------------------------------------------------
+async def _override_get_redis():
+    """Yield a mock Redis that always returns a cache hit (no auth-service calls)."""
+    mock = AsyncMock()
+    mock.get = AsyncMock(return_value="testuser")
+    mock.set = AsyncMock()
+    yield mock
+
+
 @pytest.fixture()
 async def client():
-    """AsyncClient with auth + DB dependencies overridden."""
+    """AsyncClient with auth + DB + Redis dependencies overridden."""
     mock_session = AsyncMock()
 
     app.dependency_overrides[get_settings] = _test_settings
@@ -138,6 +147,7 @@ async def client():
     app.dependency_overrides[get_current_user] = lambda: CurrentUser(
         id=TEST_USER_ID,
     )
+    app.dependency_overrides[get_redis] = _override_get_redis
 
     async with AsyncClient(
         transport=ASGITransport(app=app),
@@ -158,6 +168,7 @@ async def unauthed_client():
 
     app.dependency_overrides[get_settings] = _test_settings
     app.dependency_overrides[get_db] = lambda: mock_session
+    app.dependency_overrides[get_redis] = _override_get_redis
 
     async with AsyncClient(
         transport=ASGITransport(app=app),

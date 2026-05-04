@@ -2,7 +2,7 @@ import uuid
 from datetime import date
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError, OperationalError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -99,6 +99,67 @@ class IssueRepository:
                 .order_by(Issue.created_at.desc()),
             )
             return list(result.scalars().all())
+        except OperationalError as e:
+            raise DatabaseConnectionException(detail=str(e.orig)) from e
+        except SQLAlchemyError as e:
+            raise DatabaseException(detail=str(e)) from e
+
+    async def filter_by_project(
+        self,
+        project_id: uuid.UUID,
+        *,
+        status_id: uuid.UUID | None = None,
+        priority_id: uuid.UUID | None = None,
+        assignee_id: uuid.UUID | None = None,
+        search: str | None = None,
+        limit: int = 20,
+        offset: int = 0,
+    ) -> tuple[list[Issue], int]:
+        """Return (issues, total_count) with optional filters and pagination.
+
+        Filters are ANDed together. `search` does a case-insensitive LIKE on
+        title and description. Returns total matching count so the caller can
+        compute has_next without a separate call.
+        """
+        try:
+            base_where = [
+                Issue.project_id == project_id,
+                Issue.is_deleted.is_(False),
+            ]
+
+            if status_id is not None:
+                base_where.append(Issue.status_id == status_id)
+            if priority_id is not None:
+                base_where.append(Issue.priority_id == priority_id)
+            if assignee_id is not None:
+                base_where.append(Issue.assignee_id == assignee_id)
+            if search is not None:
+                pattern = f"%{search}%"
+                base_where.append(
+                    Issue.title.ilike(pattern) | Issue.description.ilike(pattern)
+                )
+
+            # Total count (no limit/offset)
+            count_result = await self.session.execute(
+                select(func.count()).select_from(Issue).where(*base_where)
+            )
+            total: int = count_result.scalar_one()
+
+            # Paginated rows
+            rows_result = await self.session.execute(
+                select(Issue)
+                .options(
+                    selectinload(Issue.status),
+                    selectinload(Issue.priority),
+                    selectinload(Issue.tags).selectinload(IssueTag.tag),
+                )
+                .where(*base_where)
+                .order_by(Issue.created_at.desc())
+                .limit(limit)
+                .offset(offset),
+            )
+            issues = list(rows_result.scalars().all())
+            return issues, total
         except OperationalError as e:
             raise DatabaseConnectionException(detail=str(e.orig)) from e
         except SQLAlchemyError as e:
