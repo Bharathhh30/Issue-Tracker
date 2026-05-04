@@ -1,8 +1,22 @@
+import type { PaginatedResponse } from "@/types/api";
+
+export interface Tag {
+  id: string;
+  name: string;
+  color: string;
+}
+
+export interface NewTag {
+  name: string;
+  color: string;
+}
+
 export interface IssueStatusLookup {
   id: string;
   code: string;
   label: string;
   is_terminal: boolean;
+  sort_order: number;
 }
 
 export interface IssuePriorityLookup {
@@ -10,6 +24,7 @@ export interface IssuePriorityLookup {
   code: string;
   label: string;
   color_hex: string;
+  sort_order: number;
 }
 
 export interface IssueListItem {
@@ -20,10 +35,12 @@ export interface IssueListItem {
   status: IssueStatusLookup;
   priority: IssuePriorityLookup;
   assignee_id: string | null;
+  assignee_username: string | null;
   reporter_id: string;
+  reporter_username: string | null;
   due_date: string | null;
   story_points: number | null;
-  tags: { id: string; name: string }[];
+  tags: Tag[];
   created_at: string;
   updated_at: string;
 }
@@ -38,10 +55,12 @@ export interface CreateIssuePayload {
   description?: string | null;
   status_id: string;
   priority_id: string;
-  assignee_id?: string | null;
+  reporter_id: string; // logged-in user's ID, sent silently
+  assignee_id?: string | null; // single assignee
   due_date?: string | null;
   story_points?: number | null;
-  tag_ids?: string[] | null;
+  existing_tag_ids?: string[]; // existing tag UUIDs
+  new_tags?: NewTag[]; // new tags with name + color
 }
 
 export interface UpdateIssuePayload {
@@ -52,4 +71,16 @@ export interface UpdateIssuePayload {
   assignee_id?: string | null;
   due_date?: string | null;
   story_points?: number | null;
+  tag_ids?: string[] | null;
 }
+
+export interface IssueFilters {
+  status_id?: string;
+  priority_id?: string;
+  assignee_id?: string;
+  search?: string;
+  limit?: number;
+  offset?: number;
+}
+
+export type { PaginatedResponse };
