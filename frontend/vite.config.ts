@@ -46,6 +46,11 @@ export default defineConfig({
 				target: 'http://localhost:8002',
 				changeOrigin: true,
 			},
+			'/api/v1/issues': {
+				target: 'http://localhost:8002',
+				changeOrigin: true,
+				secure: false,
+			},
 		},
 	},
 });

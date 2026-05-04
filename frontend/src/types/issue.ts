@@ -43,3 +43,13 @@ export interface CreateIssuePayload {
   story_points?: number | null;
   tag_ids?: string[] | null;
 }
+
+export interface UpdateIssuePayload {
+  title?: string;
+  description?: string | null;
+  status_id?: string;
+  priority_id?: string;
+  assignee_id?: string | null;
+  due_date?: string | null;
+  story_points?: number | null;
+}
