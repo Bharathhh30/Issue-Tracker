@@ -696,3 +696,231 @@ class TestProjectRepoGetByUser:
 
         with pytest.raises(DatabaseException):
             await repo.get_by_user(TEST_UUID)
+
+
+# ===================================================================
+# IssueRepository — get_all_statuses / get_all_priorities
+# ===================================================================
+
+
+class TestIssueRepoGetAllStatuses:
+    async def test_returns_list(self):
+        session = _make_session()
+        stubs = [MagicMock(), MagicMock()]
+        session.execute = AsyncMock(return_value=_mock_result_scalars_all(stubs))
+        repo = IssueRepository(session)
+
+        result = await repo.get_all_statuses()
+        assert result == stubs
+
+    async def test_returns_empty(self):
+        session = _make_session()
+        session.execute = AsyncMock(return_value=_mock_result_scalars_all([]))
+        repo = IssueRepository(session)
+
+        result = await repo.get_all_statuses()
+        assert result == []
+
+    async def test_operational_error(self):
+        session = _make_session()
+        session.execute = AsyncMock(side_effect=_make_operational_error())
+        repo = IssueRepository(session)
+
+        with pytest.raises(DatabaseConnectionException):
+            await repo.get_all_statuses()
+
+    async def test_sqlalchemy_error(self):
+        session = _make_session()
+        session.execute = AsyncMock(side_effect=_make_sqlalchemy_error())
+        repo = IssueRepository(session)
+
+        with pytest.raises(DatabaseException):
+            await repo.get_all_statuses()
+
+
+class TestIssueRepoGetAllPriorities:
+    async def test_returns_list(self):
+        session = _make_session()
+        stubs = [MagicMock(), MagicMock(), MagicMock()]
+        session.execute = AsyncMock(return_value=_mock_result_scalars_all(stubs))
+        repo = IssueRepository(session)
+
+        result = await repo.get_all_priorities()
+        assert result == stubs
+
+    async def test_returns_empty(self):
+        session = _make_session()
+        session.execute = AsyncMock(return_value=_mock_result_scalars_all([]))
+        repo = IssueRepository(session)
+
+        result = await repo.get_all_priorities()
+        assert result == []
+
+    async def test_operational_error(self):
+        session = _make_session()
+        session.execute = AsyncMock(side_effect=_make_operational_error())
+        repo = IssueRepository(session)
+
+        with pytest.raises(DatabaseConnectionException):
+            await repo.get_all_priorities()
+
+    async def test_sqlalchemy_error(self):
+        session = _make_session()
+        session.execute = AsyncMock(side_effect=_make_sqlalchemy_error())
+        repo = IssueRepository(session)
+
+        with pytest.raises(DatabaseException):
+            await repo.get_all_priorities()
+
+
+# ===================================================================
+# MemberRepository — get_roles_for_project
+# ===================================================================
+
+
+class TestMemberRepoGetRolesForProject:
+    async def test_returns_roles(self):
+        session = _make_session()
+        stubs = [MagicMock(), MagicMock()]
+        session.execute = AsyncMock(return_value=_mock_result_scalars_all(stubs))
+        repo = MemberRepository(session)
+
+        result = await repo.get_roles_for_project(TEST_UUID_2)
+        assert result == stubs
+
+    async def test_returns_empty_when_no_roles(self):
+        session = _make_session()
+        session.execute = AsyncMock(return_value=_mock_result_scalars_all([]))
+        repo = MemberRepository(session)
+
+        result = await repo.get_roles_for_project(TEST_UUID_2)
+        assert result == []
+
+    async def test_operational_error(self):
+        session = _make_session()
+        session.execute = AsyncMock(side_effect=_make_operational_error())
+        repo = MemberRepository(session)
+
+        with pytest.raises(DatabaseConnectionException):
+            await repo.get_roles_for_project(TEST_UUID_2)
+
+    async def test_sqlalchemy_error(self):
+        session = _make_session()
+        session.execute = AsyncMock(side_effect=_make_sqlalchemy_error())
+        repo = MemberRepository(session)
+
+        with pytest.raises(DatabaseException):
+            await repo.get_roles_for_project(TEST_UUID_2)
+
+
+# ===================================================================
+# MemberRepository — get_memberships_for_user
+# ===================================================================
+
+
+class TestMemberRepoGetMembershipsForUser:
+    async def test_returns_memberships(self):
+        session = _make_session()
+        stubs = [MagicMock(), MagicMock()]
+        session.execute = AsyncMock(return_value=_mock_result_scalars_all(stubs))
+        repo = MemberRepository(session)
+
+        result = await repo.get_memberships_for_user(TEST_UUID)
+        assert result == stubs
+
+    async def test_returns_empty_when_no_memberships(self):
+        session = _make_session()
+        session.execute = AsyncMock(return_value=_mock_result_scalars_all([]))
+        repo = MemberRepository(session)
+
+        result = await repo.get_memberships_for_user(TEST_UUID)
+        assert result == []
+
+    async def test_operational_error(self):
+        session = _make_session()
+        session.execute = AsyncMock(side_effect=_make_operational_error())
+        repo = MemberRepository(session)
+
+        with pytest.raises(DatabaseConnectionException):
+            await repo.get_memberships_for_user(TEST_UUID)
+
+    async def test_sqlalchemy_error(self):
+        session = _make_session()
+        session.execute = AsyncMock(side_effect=_make_sqlalchemy_error())
+        repo = MemberRepository(session)
+
+        with pytest.raises(DatabaseException):
+            await repo.get_memberships_for_user(TEST_UUID)
+
+
+# ===================================================================
+# MemberRepository — create_project_role
+# ===================================================================
+
+
+class TestMemberRepoCreateProjectRole:
+    async def test_create_success(self):
+        session = _make_session()
+        stub_role = MagicMock()
+        repo = MemberRepository(session)
+
+        with patch("app.repositories.member_repo.ProjectRole", return_value=stub_role):
+            result = await repo.create_project_role(
+                project_id=TEST_UUID_2,
+                code="DEVELOPER",
+                label="Developer",
+                can_write_issues=True,
+            )
+
+        assert result == stub_role
+        session.add.assert_called_once_with(stub_role)
+        session.flush.assert_awaited_once()
+        session.refresh.assert_awaited_once()
+
+    async def test_integrity_error(self):
+        session = _make_session()
+        session.flush = AsyncMock(side_effect=_make_integrity_error())
+        repo = MemberRepository(session)
+
+        with patch(
+            "app.repositories.member_repo.ProjectRole", return_value=MagicMock()
+        ):
+            with pytest.raises(DatabaseIntegrityException):
+                await repo.create_project_role(
+                    project_id=TEST_UUID_2,
+                    code="DUPLICATE",
+                    label="Dup",
+                )
+        session.rollback.assert_awaited_once()
+
+    async def test_operational_error(self):
+        session = _make_session()
+        session.flush = AsyncMock(side_effect=_make_operational_error())
+        repo = MemberRepository(session)
+
+        with patch(
+            "app.repositories.member_repo.ProjectRole", return_value=MagicMock()
+        ):
+            with pytest.raises(DatabaseConnectionException):
+                await repo.create_project_role(
+                    project_id=TEST_UUID_2,
+                    code="ROLE",
+                    label="Role",
+                )
+        session.rollback.assert_awaited_once()
+
+    async def test_sqlalchemy_error(self):
+        session = _make_session()
+        session.flush = AsyncMock(side_effect=_make_sqlalchemy_error())
+        repo = MemberRepository(session)
+
+        with patch(
+            "app.repositories.member_repo.ProjectRole", return_value=MagicMock()
+        ):
+            with pytest.raises(DatabaseException):
+                await repo.create_project_role(
+                    project_id=TEST_UUID_2,
+                    code="ROLE",
+                    label="Role",
+                )
+        session.rollback.assert_awaited_once()

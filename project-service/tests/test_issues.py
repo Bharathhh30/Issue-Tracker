@@ -1305,3 +1305,217 @@ class TestIssueServiceDeleteUnit:
 
         await delete_issue(mock_session, TEST_ISSUE_ID, TEST_USER_ID)
         mock_issue_repo.soft_delete.assert_awaited_once_with(stub)
+
+
+# ===================================================================
+# GET /api/v1/issues/statuses
+# ===================================================================
+
+
+class TestListStatuses:
+    @patch(
+        "app.routes.v1.issues.issue_service.get_all_statuses",
+        new_callable=AsyncMock,
+    )
+    async def test_returns_all_statuses(self, mock_svc, client):
+        from dataclasses import dataclass
+
+        @dataclass
+        class FullStatus:
+            id: object = TEST_STATUS_ID
+            code: str = "TODO"
+            label: str = "To Do"
+            is_terminal: bool = False
+            sort_order: int = 1
+
+        mock_svc.return_value = [
+            FullStatus(),
+            FullStatus(code="DONE", label="Done", is_terminal=True, sort_order=5),
+        ]
+
+        resp = await client.get("/api/v1/issues/statuses")
+
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["message"] == "Success"
+        data = body["data"]
+        assert len(data) == 2
+        assert data[0]["code"] == "TODO"
+        assert data[0]["is_terminal"] is False
+        assert data[1]["code"] == "DONE"
+        assert data[1]["is_terminal"] is True
+        mock_svc.assert_awaited_once()
+
+    @patch(
+        "app.routes.v1.issues.issue_service.get_all_statuses",
+        new_callable=AsyncMock,
+    )
+    async def test_returns_empty_list(self, mock_svc, client):
+        mock_svc.return_value = []
+
+        resp = await client.get("/api/v1/issues/statuses")
+
+        assert resp.status_code == 200
+        assert resp.json()["data"] == []
+
+    @patch(
+        "app.routes.v1.issues.issue_service.get_all_statuses",
+        new_callable=AsyncMock,
+    )
+    async def test_response_shape(self, mock_svc, client):
+        """Every status item must include id, code, label, is_terminal, sort_order."""
+        from dataclasses import dataclass
+
+        @dataclass
+        class FullStatus:
+            id: object = TEST_STATUS_ID
+            code: str = "IN_PROGRESS"
+            label: str = "In Progress"
+            is_terminal: bool = False
+            sort_order: int = 2
+
+        mock_svc.return_value = [FullStatus()]
+
+        resp = await client.get("/api/v1/issues/statuses")
+
+        data = resp.json()["data"][0]
+        assert "id" in data
+        assert "code" in data
+        assert "label" in data
+        assert "is_terminal" in data
+        assert "sort_order" in data
+
+    @patch(
+        "app.routes.v1.issues.issue_service.get_all_statuses",
+        new_callable=AsyncMock,
+    )
+    async def test_no_auth_required(self, mock_svc, unauthed_client):
+        """Statuses endpoint is public — no JWT needed."""
+        mock_svc.return_value = []
+
+        resp = await unauthed_client.get("/api/v1/issues/statuses")
+
+        assert resp.status_code == 200
+
+
+# ===================================================================
+# GET /api/v1/issues/priorities
+# ===================================================================
+
+
+class TestListPriorities:
+    @patch(
+        "app.routes.v1.issues.issue_service.get_all_priorities",
+        new_callable=AsyncMock,
+    )
+    async def test_returns_all_priorities(self, mock_svc, client):
+        from dataclasses import dataclass
+
+        @dataclass
+        class FullPriority:
+            id: object = TEST_PRIORITY_ID
+            code: str = "CRITICAL"
+            label: str = "Critical"
+            sort_order: int = 1
+            color_hex: str = "#DC2626"
+
+        mock_svc.return_value = [
+            FullPriority(),
+            FullPriority(code="LOW", label="Low", sort_order=4, color_hex="#6B7280"),
+        ]
+
+        resp = await client.get("/api/v1/issues/priorities")
+
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["message"] == "Success"
+        data = body["data"]
+        assert len(data) == 2
+        assert data[0]["code"] == "CRITICAL"
+        assert data[0]["color_hex"] == "#DC2626"
+        assert data[1]["code"] == "LOW"
+        mock_svc.assert_awaited_once()
+
+    @patch(
+        "app.routes.v1.issues.issue_service.get_all_priorities",
+        new_callable=AsyncMock,
+    )
+    async def test_returns_empty_list(self, mock_svc, client):
+        mock_svc.return_value = []
+
+        resp = await client.get("/api/v1/issues/priorities")
+
+        assert resp.status_code == 200
+        assert resp.json()["data"] == []
+
+    @patch(
+        "app.routes.v1.issues.issue_service.get_all_priorities",
+        new_callable=AsyncMock,
+    )
+    async def test_response_shape(self, mock_svc, client):
+        """Every priority item must include id, code, label, sort_order, color_hex."""
+        from dataclasses import dataclass
+
+        @dataclass
+        class FullPriority:
+            id: object = TEST_PRIORITY_ID
+            code: str = "HIGH"
+            label: str = "High"
+            sort_order: int = 2
+            color_hex: str = "#D97706"
+
+        mock_svc.return_value = [FullPriority()]
+
+        resp = await client.get("/api/v1/issues/priorities")
+
+        data = resp.json()["data"][0]
+        assert "id" in data
+        assert "code" in data
+        assert "label" in data
+        assert "sort_order" in data
+        assert "color_hex" in data
+
+    @patch(
+        "app.routes.v1.issues.issue_service.get_all_priorities",
+        new_callable=AsyncMock,
+    )
+    async def test_no_auth_required(self, mock_svc, unauthed_client):
+        """Priorities endpoint is public — no JWT needed."""
+        mock_svc.return_value = []
+
+        resp = await unauthed_client.get("/api/v1/issues/priorities")
+
+        assert resp.status_code == 200
+
+
+# ===================================================================
+# Service unit tests — get_all_statuses / get_all_priorities
+# ===================================================================
+
+
+class TestIssueServiceLookupsUnit:
+    @patch("app.services.issue_service.IssueRepository")
+    async def test_get_all_statuses_delegates_to_repo(self, MockIssueRepo):
+        from app.services.issue_service import get_all_statuses
+
+        mock_session = AsyncMock()
+        stubs = [StubIssueStatus(), StubIssueStatus(code="DONE", is_terminal=True)]
+        MockIssueRepo.return_value.get_all_statuses = AsyncMock(return_value=stubs)
+
+        result = await get_all_statuses(mock_session)
+
+        assert result == stubs
+        MockIssueRepo.return_value.get_all_statuses.assert_awaited_once()
+
+    @patch("app.services.issue_service.IssueRepository")
+    async def test_get_all_priorities_delegates_to_repo(self, MockIssueRepo):
+        from app.services.issue_service import get_all_priorities
+
+        mock_session = AsyncMock()
+        stubs = [StubIssuePriority(), StubIssuePriority(code="LOW")]
+        MockIssueRepo.return_value.get_all_priorities = AsyncMock(return_value=stubs)
+
+        result = await get_all_priorities(mock_session)
+
+        assert result == stubs
+        MockIssueRepo.return_value.get_all_priorities.assert_awaited_once()

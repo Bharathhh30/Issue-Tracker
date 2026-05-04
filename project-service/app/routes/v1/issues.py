@@ -47,7 +47,9 @@ async def list_priorities(
 ) -> DataResponse[list[IssuePriorityDetail]]:
     """Return all issue priorities sorted by sort_order. Read-only, no auth required."""
     priorities = await issue_service.get_all_priorities(session)
-    return DataResponse(data=[IssuePriorityDetail.model_validate(p) for p in priorities])
+    return DataResponse(
+        data=[IssuePriorityDetail.model_validate(p) for p in priorities]
+    )
 
 
 def _collect_user_ids_from_issue(issue: IssueResponse) -> set[uuid.UUID]:
