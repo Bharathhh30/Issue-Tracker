@@ -249,3 +249,19 @@ class InsufficientPermissionException(ProjectServiceBaseException):
             message="You do not have permission to perform this action.",
             detail=detail,
         )
+
+
+class InvalidTagException(ProjectServiceBaseException):
+    """Raised when one or more tag IDs are invalid or do not belong to the project.
+
+    Args:
+        detail (str | None): Optional context (e.g. the invalid IDs).
+    """
+
+    status_code = 400
+
+    def __init__(self, detail: str | None = None) -> None:
+        super().__init__(
+            message="One or more tag IDs are invalid or do not belong to this project.",
+            detail=detail,
+        )

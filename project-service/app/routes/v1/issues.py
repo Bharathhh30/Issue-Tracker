@@ -106,7 +106,10 @@ async def create_issue(
         assignee_id=body.assignee_id,
         due_date=body.due_date,
         story_points=body.story_points,
-        tag_ids=body.tag_ids,
+        existing_tag_ids=body.existing_tag_ids,
+        new_tags=[
+            {"name": t.name, "color": t.color} for t in body.new_tags
+        ] if body.new_tags else None,
     )
     issue_out = IssueResponse.model_validate(issue)
     issue_out = await _enrich_issue(issue_out, redis, settings)
@@ -221,6 +224,7 @@ async def update_issue(
     403 if user lacks write permission.
     """
     provided = body.model_fields_set
+    tags_provided = "existing_tag_ids" in provided or "new_tags" in provided
 
     issue = await issue_service.update_issue(
         session,
@@ -233,7 +237,10 @@ async def update_issue(
         assignee_id=body.assignee_id if "assignee_id" in provided else _UNSET,
         due_date=body.due_date if "due_date" in provided else _UNSET,
         story_points=body.story_points if "story_points" in provided else _UNSET,
-        tag_ids=body.tag_ids if "tag_ids" in provided else _UNSET,
+        existing_tag_ids=body.existing_tag_ids if tags_provided else _UNSET,
+        new_tags=[
+            {"name": t.name, "color": t.color} for t in body.new_tags
+        ] if (tags_provided and body.new_tags) else ([] if tags_provided else _UNSET),
     )
     issue_out = IssueResponse.model_validate(issue)
     issue_out = await _enrich_issue(issue_out, redis, settings)
