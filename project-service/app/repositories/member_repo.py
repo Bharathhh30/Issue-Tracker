@@ -214,3 +214,37 @@ class MemberRepository:
             raise DatabaseConnectionException(detail=str(e.orig)) from e
         except SQLAlchemyError as e:
             raise DatabaseException(detail=str(e)) from e
+
+    async def update_member_role(
+        self,
+        member: ProjectMember,
+        new_role_id: uuid.UUID,
+    ) -> ProjectMember:
+        try:
+            member.role_id = new_role_id
+            await self.session.flush()
+            await self.session.refresh(member, attribute_names=["role"])
+            return member
+        except IntegrityError as e:
+            await self.session.rollback()
+            raise DatabaseIntegrityException(detail=str(e.orig)) from e
+        except OperationalError as e:
+            await self.session.rollback()
+            raise DatabaseConnectionException(detail=str(e.orig)) from e
+        except SQLAlchemyError as e:
+            await self.session.rollback()
+            raise DatabaseException(detail=str(e)) from e
+
+    async def delete_member(
+        self,
+        member: ProjectMember,
+    ) -> None:
+        try:
+            await self.session.delete(member)
+            await self.session.flush()
+        except OperationalError as e:
+            await self.session.rollback()
+            raise DatabaseConnectionException(detail=str(e.orig)) from e
+        except SQLAlchemyError as e:
+            await self.session.rollback()
+            raise DatabaseException(detail=str(e)) from e
