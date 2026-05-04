@@ -30,7 +30,6 @@ import { motion } from "framer-motion";
 import { Calendar as CalendarIcon, Loader2 } from "lucide-react";
 import { useTheme } from "next-themes";
 import { Controller, useForm } from "react-hook-form";
-import { toast } from "sonner";
 import { z } from "zod";
 
 const schema = z.object({
@@ -85,7 +84,6 @@ const CreateIssueDialog = ({
 
   const createIssue = useCreateIssue({
     onSuccess: (issue) => {
-      toast.success("Issue created successfully");
       onIssueCreated?.(issue);
       onOpenChange(false);
       reset();

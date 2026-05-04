@@ -235,9 +235,11 @@ const ProjectDetailPage = () => {
             ) : (
               <div className="space-y-2">
                 {issues.map((issue) => (
-                  <div
+                  <button
                     key={issue.id}
-                    className="flex items-center gap-3 p-3 rounded-lg border bg-card hover:bg-muted/40 cursor-pointer transition-colors"
+                    type="button"
+                    className="flex items-center gap-3 p-3 rounded-lg border bg-card hover:bg-muted/40 cursor-pointer transition-colors w-full text-left"
+                    onClick={() => navigate(`/projects/${projectId}/issues/${issue.id}`)}
                   >
                     <span
                       className="size-2 rounded-full shrink-0"
@@ -250,7 +252,7 @@ const ProjectDetailPage = () => {
                     <span className="text-xs text-muted-foreground shrink-0">
                       {issue.status.label}
                     </span>
-                  </div>
+                  </button>
                 ))}
               </div>
             )}
