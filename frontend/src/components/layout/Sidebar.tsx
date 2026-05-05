@@ -41,7 +41,7 @@ const Sidebar = () => {
         </div>
         {!collapsed && (
           <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-            Issue Tracker
+            E-Shoe Tracker
           </span>
         )}
       </div>

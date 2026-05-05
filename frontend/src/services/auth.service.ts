@@ -8,6 +8,7 @@ import type {
   User,
   UserProfile,
 } from "@/types/auth";
+import type { UserListItem } from "@/types/project";
 
 export const authService = {
   loginRaw: async (payload: LoginPayload) => {
@@ -42,6 +43,11 @@ export const authService = {
 
   logout: async () => {
     await apiClient.post("/api/v1/auth/logout");
+  },
+
+  listUsers: async (): Promise<UserListItem[]> => {
+    const { data } = await apiClient.get<{ data: UserListItem[] }>("/api/v1/users");
+    return data.data;
   },
 };
 

@@ -27,4 +27,7 @@ export const queryKeys = {
   members: {
     list: (projectId: string) => ["members", "list", projectId] as const,
   },
+  roles: {
+    list: (projectId: string) => ["roles", "list", projectId] as const,
+  },
 };

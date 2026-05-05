@@ -7,6 +7,6 @@ export const useProjectMembers = (projectId: string) => {
     queryKey: queryKeys.members.list(projectId),
     queryFn: () => projectService.getMembers(projectId),
     enabled: !!projectId,
-    staleTime: 2 * 60 * 1000,
+    staleTime: 30 * 1000,
   });
 };

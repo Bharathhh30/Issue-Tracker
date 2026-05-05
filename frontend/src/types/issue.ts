@@ -55,7 +55,6 @@ export interface CreateIssuePayload {
   description?: string | null;
   status_id: string;
   priority_id: string;
-  reporter_id: string; // logged-in user's ID, sent silently
   assignee_id?: string | null; // single assignee
   due_date?: string | null;
   story_points?: number | null;

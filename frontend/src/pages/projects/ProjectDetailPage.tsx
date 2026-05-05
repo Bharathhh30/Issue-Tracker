@@ -13,14 +13,32 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useAddMember } from "@/hooks/useAddMember";
+import { useAllUsers } from "@/hooks/useAllUsers";
+import { useCreateRole } from "@/hooks/useCreateRole";
+import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { useDeleteProject } from "@/hooks/useDeleteProject";
 import { useIssues } from "@/hooks/useIssues";
 import { useProject } from "@/hooks/useProject";
+import { useProjectMembers } from "@/hooks/useProjectMembers";
+import { useProjectRoles } from "@/hooks/useProjectRoles";
 import { useUser } from "@/hooks/useUser";
+import type { UserListItem } from "@/types/project";
 import {
   AlertCircle,
   ArrowLeft,
+  ChevronDown,
+  ChevronUp,
   CircleDot,
   Edit,
   Loader2,
@@ -29,7 +47,7 @@ import {
   Trash2,
   Users,
 } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 
@@ -63,6 +81,45 @@ const ProjectDetailPage = () => {
       )
     : allIssues;
 
+  // Members tab state
+  const [showRoleForm, setShowRoleForm] = useState(false);
+  const [roleCode, setRoleCode] = useState("");
+  const [roleLabel, setRoleLabel] = useState("");
+  const [selectedUserId, setSelectedUserId] = useState("");
+  const [selectedRoleId, setSelectedRoleId] = useState("");
+  const [userSearch, setUserSearch] = useState("");
+
+  // Members tab hooks
+  const { data: currentUser } = useCurrentUser();
+  const { data: projectRoles } = useProjectRoles(projectId || "");
+  const { data: projectMembers } = useProjectMembers(projectId || "");
+  const { data: allUsers } = useAllUsers();
+  const createRole = useCreateRole(projectId || "");
+  const addMember = useAddMember(projectId || "");
+
+  // Check if current user is PM
+  const isProjectManager = project && currentUser && project.owner_id === currentUser.id;
+
+  // Create user lookup map
+  const userMap = useMemo(() => {
+    const map = new Map<string, UserListItem>();
+    if (allUsers) {
+      for (const u of allUsers) {
+        map.set(u.id, u);
+      }
+    }
+    return map;
+  }, [allUsers]);
+
+  // Filter users for search
+  const filteredUsers =
+    allUsers?.filter(
+      (user) =>
+        !userSearch ||
+        user.username.toLowerCase().includes(userSearch.toLowerCase()) ||
+        user.display_name?.toLowerCase().includes(userSearch.toLowerCase())
+    ) ?? [];
+
   const deleteProject = useDeleteProject({
     onSuccess: () => {
       toast.success("Project deleted successfully");
@@ -79,6 +136,56 @@ const ProjectDetailPage = () => {
       });
     }
     setDeleteDialogOpen(false);
+  };
+
+  const handleCreateRole = () => {
+    if (!roleCode.trim() || !roleLabel.trim()) {
+      toast.error("Please fill in both role code and label");
+      return;
+    }
+
+    createRole.mutate(
+      {
+        code: roleCode.toUpperCase().replace(/\s+/g, "_"),
+        label: roleLabel.trim(),
+      },
+      {
+        onSuccess: () => {
+          toast.success("Role created");
+          setRoleCode("");
+          setRoleLabel("");
+          setShowRoleForm(false);
+        },
+        onError: () => {
+          toast.error("Failed to create role");
+        },
+      }
+    );
+  };
+
+  const handleAddMember = () => {
+    if (!selectedUserId || !selectedRoleId) {
+      toast.error("Please select both user and role");
+      return;
+    }
+
+    addMember.mutate(
+      {
+        user_id: selectedUserId,
+        role_id: selectedRoleId,
+      },
+      {
+        onSuccess: () => {
+          toast.success("Member added");
+          setSelectedUserId("");
+          setSelectedRoleId("");
+          setUserSearch("");
+        },
+        onError: () => {
+          toast.error("Failed to add member");
+        },
+      }
+    );
   };
 
   if (!projectId) {
@@ -283,20 +390,216 @@ const ProjectDetailPage = () => {
           </TabsContent>
 
           <TabsContent value="members" className="space-y-6">
-            <h2 className="text-lg font-semibold text-foreground">Members</h2>
+            {/* Section 1: Roles Management (PM only) */}
+            {isProjectManager && (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-lg font-semibold text-foreground">Project Roles</h3>
+                  <Button
+                    onClick={() => setShowRoleForm(!showRoleForm)}
+                    variant="outline"
+                    size="sm"
+                    className="flex items-center gap-2"
+                  >
+                    <Plus className="size-4" />
+                    Create Role
+                    {showRoleForm ? (
+                      <ChevronUp className="size-4" />
+                    ) : (
+                      <ChevronDown className="size-4" />
+                    )}
+                  </Button>
+                </div>
 
-            {/* Empty state */}
-            <div className="flex flex-col items-center justify-center py-16 text-center space-y-6">
-              <div className="flex justify-center">
-                <Users className="size-12 text-muted-foreground" />
+                {/* Create Role Form */}
+                {showRoleForm && (
+                  <div className="bg-muted/30 rounded-lg border p-4 space-y-4">
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="space-y-2">
+                        <Label
+                          htmlFor="role-code"
+                          className="text-xs font-medium text-muted-foreground tracking-wide uppercase"
+                        >
+                          Role Code
+                        </Label>
+                        <Input
+                          id="role-code"
+                          placeholder="e.g. DEVELOPER"
+                          value={roleCode}
+                          onChange={(e) =>
+                            setRoleCode(e.target.value.toUpperCase().replace(/\s+/g, "_"))
+                          }
+                          className="h-10 bg-background border-border focus-visible:ring-amber-500 focus-visible:border-amber-500"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label
+                          htmlFor="role-label"
+                          className="text-xs font-medium text-muted-foreground tracking-wide uppercase"
+                        >
+                          Role Label
+                        </Label>
+                        <Input
+                          id="role-label"
+                          placeholder="e.g. Developer"
+                          value={roleLabel}
+                          onChange={(e) => setRoleLabel(e.target.value)}
+                          className="h-10 bg-background border-border focus-visible:ring-amber-500 focus-visible:border-amber-500"
+                        />
+                      </div>
+                    </div>
+                    <Button
+                      onClick={handleCreateRole}
+                      disabled={createRole.isPending || !roleCode.trim() || !roleLabel.trim()}
+                      className="bg-amber-600 hover:bg-amber-700 text-white"
+                    >
+                      {createRole.isPending ? (
+                        <>
+                          <Loader2 className="size-4 animate-spin mr-2" />
+                          Creating...
+                        </>
+                      ) : (
+                        "Create Role"
+                      )}
+                    </Button>
+                  </div>
+                )}
+
+                {/* Existing Roles */}
+                <div className="space-y-2">
+                  <div className="flex flex-wrap gap-2">
+                    {projectRoles?.map((role) => (
+                      <span
+                        key={role.id}
+                        className="px-2 py-1 rounded border border-border text-xs font-mono bg-card"
+                      >
+                        {role.label} <span className="text-muted-foreground">({role.code})</span>
+                      </span>
+                    ))}
+                    {(!projectRoles || projectRoles.length === 0) && (
+                      <p className="text-sm text-muted-foreground">No roles created yet</p>
+                    )}
+                  </div>
+                </div>
               </div>
-              <div className="space-y-2">
-                <h3 className="text-base font-semibold text-foreground">
-                  Members management coming soon
-                </h3>
-                <p className="text-sm text-muted-foreground max-w-md">
-                  Team collaboration features will be available in a future update.
-                </p>
+            )}
+
+            {/* Section 2: Members Management */}
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-lg font-semibold text-foreground">Members</h3>
+                <span className="text-sm text-muted-foreground">
+                  {projectMembers?.length || 0} member{projectMembers?.length === 1 ? "" : "s"}
+                </span>
+              </div>
+
+              {/* Add Member Form (PM only) */}
+              {isProjectManager && (
+                <div className="bg-muted/30 rounded-lg border p-4 space-y-4">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-2">
+                      <Label className="text-xs font-medium text-muted-foreground tracking-wide uppercase">
+                        User
+                      </Label>
+                      <Select value={selectedUserId} onValueChange={setSelectedUserId}>
+                        <SelectTrigger className="h-10 bg-background border-border focus:ring-amber-500 focus:border-amber-500">
+                          <SelectValue placeholder="Select user" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {filteredUsers.map((user) => (
+                            <SelectItem key={user.id} value={user.id}>
+                              {user.display_name || user.username}
+                            </SelectItem>
+                          ))}
+                          {filteredUsers.length === 0 && (
+                            <div className="py-2 px-3 text-sm text-muted-foreground">
+                              No users found
+                            </div>
+                          )}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-2">
+                      <Label className="text-xs font-medium text-muted-foreground tracking-wide uppercase">
+                        Role
+                      </Label>
+                      <Select value={selectedRoleId} onValueChange={setSelectedRoleId}>
+                        <SelectTrigger className="h-10 bg-background border-border focus:ring-amber-500 focus:border-amber-500">
+                          <SelectValue placeholder="Select role" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {projectRoles?.map((role) => (
+                            <SelectItem key={role.id} value={role.id}>
+                              {role.label}
+                            </SelectItem>
+                          ))}
+                          {(!projectRoles || projectRoles.length === 0) && (
+                            <div className="py-2 px-3 text-sm text-muted-foreground">
+                              No roles available
+                            </div>
+                          )}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                  <Button
+                    onClick={handleAddMember}
+                    disabled={addMember.isPending || !selectedUserId || !selectedRoleId}
+                    className="bg-amber-600 hover:bg-amber-700 text-white"
+                  >
+                    {addMember.isPending ? (
+                      <>
+                        <Loader2 className="size-4 animate-spin mr-2" />
+                        Adding...
+                      </>
+                    ) : (
+                      <>
+                        <Plus className="size-4 mr-2" />
+                        Add Member
+                      </>
+                    )}
+                  </Button>
+                </div>
+              )}
+
+              {/* Members List */}
+              <div className="space-y-3">
+                {projectMembers?.map((member) => {
+                  const user = userMap.get(member.user_id);
+                  const displayName =
+                    user?.display_name || user?.username || `${member.user_id.slice(0, 8)}…`;
+                  const initial = displayName.charAt(0).toUpperCase();
+                  return (
+                    <div
+                      key={member.id}
+                      className="flex items-center justify-between p-3 rounded-lg border bg-card"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="w-8 h-8 rounded-full bg-amber-500 flex items-center justify-center text-white font-bold text-sm shrink-0">
+                          {initial}
+                        </div>
+                        <div>
+                          <p className="text-sm font-medium">{displayName}</p>
+                          <p className="text-xs text-muted-foreground">{member.role.label}</p>
+                        </div>
+                      </div>
+                      <span className="text-xs px-2 py-0.5 rounded-full bg-muted font-mono">
+                        {member.role.code}
+                      </span>
+                    </div>
+                  );
+                })}
+                {(!projectMembers || projectMembers.length === 0) && (
+                  <div className="flex flex-col items-center justify-center py-12 text-center space-y-3">
+                    <Users className="size-10 text-muted-foreground/40" />
+                    <p className="text-sm font-medium text-muted-foreground">No members yet</p>
+                    <p className="text-xs text-muted-foreground/70">
+                      {isProjectManager
+                        ? "Add team members to get started"
+                        : "This project has no members"}
+                    </p>
+                  </div>
+                )}
               </div>
             </div>
           </TabsContent>

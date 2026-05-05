@@ -2,6 +2,7 @@ import { apiClient } from "@/lib/api-client";
 import type {
   AddMemberPayload,
   CreateProjectPayload,
+  CreateRolePayload,
   DataResponse,
   Project,
   ProjectListItem,
@@ -51,14 +52,19 @@ export const projectService = {
     return data.data;
   },
 
-  getMembers: async (_projectId: string): Promise<ProjectMember[]> => {
-    // MOCK - backend not implemented yet
-    // Return dummy members for UI development
-    return [
-      { id: "user-1", username: "alice", display_name: "Alice Smith" },
-      { id: "user-2", username: "bob", display_name: "Bob Jones" },
-      { id: "user-3", username: "carol", display_name: "Carol White" },
-    ];
+  getMembers: async (projectId: string): Promise<ProjectMember[]> => {
+    const { data } = await apiClient.get<DataResponse<ProjectMember[]>>(
+      `/api/v1/projects/${projectId}/members`
+    );
+    return data.data;
+  },
+
+  createRole: async (projectId: string, payload: CreateRolePayload): Promise<ProjectRole> => {
+    const { data } = await apiClient.post<DataResponse<ProjectRole>>(
+      `/api/v1/projects/${projectId}/roles`,
+      payload
+    );
+    return data.data;
   },
 
   addMember: async (projectId: string, payload: AddMemberPayload): Promise<ProjectMember> => {

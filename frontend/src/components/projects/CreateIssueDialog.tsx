@@ -1,7 +1,6 @@
 import IssueForm, { type IssueFormData } from "@/components/issues/IssueForm";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useCreateIssue } from "@/hooks/useCreateIssue";
-import { useCurrentUser } from "@/hooks/useCurrentUser";
 import type { CreateIssuePayload, Issue } from "@/types/issue";
 import { format } from "date-fns";
 
@@ -18,7 +17,6 @@ const CreateIssueDialog = ({
   projectId,
   onIssueCreated,
 }: CreateIssueDialogProps) => {
-  const { data: currentUser } = useCurrentUser();
   const { mutateAsync, isPending } = useCreateIssue({
     onSuccess: (issue) => {
       onIssueCreated?.(issue);
@@ -27,21 +25,25 @@ const CreateIssueDialog = ({
   });
 
   const handleSubmit = async (data: IssueFormData) => {
-    const payload: CreateIssuePayload = {
-      project_id: projectId,
-      title: data.title,
-      description: data.description || null,
-      status_id: data.status_id,
-      priority_id: data.priority_id,
-      reporter_id: currentUser?.id ?? "",
-      assignee_id: data.assignee_id ?? null,
-      due_date: data.due_date ? format(data.due_date, "yyyy-MM-dd") : null,
-      story_points: data.story_points ?? null,
-      existing_tag_ids: data.existing_tag_ids ?? [],
-      new_tags: data.new_tags ?? [],
-    };
+    try {
+      const payload: CreateIssuePayload = {
+        project_id: projectId,
+        title: data.title,
+        description: data.description || null,
+        status_id: data.status_id,
+        priority_id: data.priority_id,
+        assignee_id: data.assignee_id ?? null,
+        due_date: data.due_date ? format(data.due_date, "yyyy-MM-dd") : null,
+        story_points: data.story_points ?? null,
+        existing_tag_ids: data.existing_tag_ids ?? [],
+        new_tags: data.new_tags ?? [],
+      };
 
-    await mutateAsync(payload);
+      await mutateAsync(payload);
+    } catch (error) {
+      console.error("Failed to create issue:", error);
+      // Error handling is managed by TanStack Query
+    }
   };
 
   return (

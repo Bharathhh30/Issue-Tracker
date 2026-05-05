@@ -19,10 +19,10 @@ const AuthLayout = ({ children, title, subtitle }: AuthLayoutProps) => {
             <div className="h-10 w-10 rounded-xl bg-amber-600 flex items-center justify-center">
               <Layout className="h-6 w-6 text-white" />
             </div>
-            <span className="text-xl font-bold tracking-tight uppercase">IssueTracker</span>
+            <span className="text-xl font-bold tracking-tight uppercase">E-Shoe Tracker</span>
           </div>
 
-          <h2 className="text-4xl font-black mb-6 leading-tight">
+          <h2 className="text-4xl font-black font-display mb-6 leading-tight">
             Streamline your <br />
             <span className="text-amber-500">development workflow</span> <br />
             with precision.
@@ -35,7 +35,7 @@ const AuthLayout = ({ children, title, subtitle }: AuthLayoutProps) => {
 
         <div className="relative z-10">
           <p className="text-sm text-zinc-500 font-medium">
-            &copy; 2024 IssueTracker. All rights reserved.
+            &copy; 2026 IssueTracker. All rights reserved.
           </p>
         </div>
       </div>

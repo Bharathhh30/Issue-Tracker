@@ -51,14 +51,27 @@ export interface UserProjectsResponse {
 
 export interface ProjectRole {
   id: string;
-  name: string;
+  code: string;
+  label: string;
+  project_id: string | null;
 }
 
 export interface ProjectMember {
+  id: string; // membership record id
+  user_id: string;
+  role: ProjectRole;
+  joined_at: string;
+}
+
+export interface UserListItem {
   id: string;
   username: string;
   display_name: string | null;
-  avatar_url?: string | null;
+}
+
+export interface CreateRolePayload {
+  code: string;
+  label: string;
 }
 
 export interface AddMemberPayload {

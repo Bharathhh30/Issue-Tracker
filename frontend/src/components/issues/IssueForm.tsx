@@ -10,17 +10,19 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useAllUsers } from "@/hooks/useAllUsers";
 import { useIssuePriorities } from "@/hooks/useIssuePriorities";
 import { useIssueStatuses } from "@/hooks/useIssueStatuses";
 import { useProjectMembers } from "@/hooks/useProjectMembers";
 import { useProjectTags } from "@/hooks/useProjectTags";
 import { cn } from "@/lib/utils";
+import type { UserListItem } from "@/types/project";
 import { zodResolver } from "@hookform/resolvers/zod";
 import MDEditor from "@uiw/react-md-editor";
 import { format } from "date-fns";
 import { Calendar as CalendarIcon, Check, ChevronDown } from "lucide-react";
 import { useTheme } from "next-themes";
-import { useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Controller, useFieldArray, useForm } from "react-hook-form";
 import { z } from "zod";
 
@@ -89,16 +91,9 @@ const IssueForm = ({
   const { data: priorities = [], isLoading: prioritiesLoading } = useIssuePriorities();
   const { data: members = [] } = useProjectMembers(projectId);
   const { data: tags = [] } = useProjectTags(projectId);
+  const { data: allUsers } = useAllUsers();
 
-  const {
-    register,
-    handleSubmit,
-    control,
-    reset,
-    setValue,
-    watch,
-    formState: { errors },
-  } = useForm<IssueFormData>({
+  const form = useForm<IssueFormData>({
     resolver: zodResolver(issueFormSchema),
     defaultValues: {
       due_date: undefined,
@@ -108,6 +103,37 @@ const IssueForm = ({
       ...defaultValues,
     },
   });
+
+  const {
+    register,
+    handleSubmit,
+    control,
+    reset,
+    setValue,
+    watch,
+    formState: { errors },
+  } = form;
+
+  const hasReset = useRef(false);
+
+  useEffect(() => {
+    if (
+      mode === "edit" &&
+      defaultValues &&
+      statuses.length > 0 &&
+      priorities.length > 0 &&
+      !hasReset.current
+    ) {
+      form.reset({
+        due_date: undefined,
+        assignee_id: undefined,
+        existing_tag_ids: [],
+        new_tags: [],
+        ...defaultValues,
+      });
+      hasReset.current = true;
+    }
+  }, [mode, defaultValues, statuses.length, priorities.length, form.reset]);
 
   const {
     fields: newTagsFields,
@@ -122,18 +148,31 @@ const IssueForm = ({
   const selectedAssigneeId = watch("assignee_id");
   const selectedExistingTagIds = watch("existing_tag_ids") || [];
 
+  // Create user lookup map
+  const userMap = useMemo(() => {
+    const map = new Map<string, UserListItem>();
+    if (allUsers) {
+      for (const u of allUsers) {
+        map.set(u.id, u);
+      }
+    }
+    return map;
+  }, [allUsers]);
+
   // Filter members and tags based on search
-  const filteredMembers = members.filter((member) =>
-    (member.display_name || member.username).toLowerCase().includes(assigneeSearch.toLowerCase())
-  );
+  const filteredMembers = members.filter((member) => {
+    const user = userMap.get(member.user_id);
+    const displayName = user?.display_name || user?.username || member.user_id;
+    return displayName.toLowerCase().includes(assigneeSearch.toLowerCase());
+  });
 
   const filteredTags = tags.filter((tag) =>
     tag.name.toLowerCase().includes(tagSearch.toLowerCase())
   );
 
   // Selection functions for single-select assignee
-  const selectAssignee = (id: string) => {
-    const newValue = selectedAssigneeId === id ? undefined : id;
+  const selectAssignee = (userId: string) => {
+    const newValue = selectedAssigneeId === userId ? undefined : userId;
     setValue("assignee_id", newValue);
   };
 
@@ -204,18 +243,24 @@ const IssueForm = ({
             <Label className="text-xs font-medium text-zinc-600 dark:text-zinc-400 tracking-wide uppercase">
               Status <span className="text-red-500 ml-0.5">*</span>
             </Label>
-            <Select onValueChange={(v) => setValue("status_id", v)} value={watch("status_id")}>
-              <SelectTrigger>
-                <SelectValue placeholder={statusesLoading ? "Loading..." : "Select status"} />
-              </SelectTrigger>
-              <SelectContent>
-                {statuses.map((s) => (
-                  <SelectItem key={s.id} value={s.id}>
-                    {s.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Controller
+              name="status_id"
+              control={control}
+              render={({ field }) => (
+                <Select onValueChange={field.onChange} value={field.value ?? ""}>
+                  <SelectTrigger>
+                    <SelectValue placeholder={statusesLoading ? "Loading..." : "Select status"} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {statuses.map((s) => (
+                      <SelectItem key={s.id} value={s.id}>
+                        {s.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            />
             {errors.status_id && (
               <p className="text-xs text-destructive">{errors.status_id.message}</p>
             )}
@@ -226,24 +271,32 @@ const IssueForm = ({
             <Label className="text-xs font-medium text-zinc-600 dark:text-zinc-400 tracking-wide uppercase">
               Priority <span className="text-red-500 ml-0.5">*</span>
             </Label>
-            <Select onValueChange={(v) => setValue("priority_id", v)} value={watch("priority_id")}>
-              <SelectTrigger>
-                <SelectValue placeholder={prioritiesLoading ? "Loading..." : "Select priority"} />
-              </SelectTrigger>
-              <SelectContent>
-                {priorities.map((p) => (
-                  <SelectItem key={p.id} value={p.id}>
-                    <div className="flex items-center gap-2">
-                      <span
-                        className="size-2 rounded-full inline-block shrink-0"
-                        style={{ backgroundColor: p.color_hex }}
-                      />
-                      {p.label}
-                    </div>
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Controller
+              name="priority_id"
+              control={control}
+              render={({ field }) => (
+                <Select onValueChange={field.onChange} value={field.value ?? ""}>
+                  <SelectTrigger>
+                    <SelectValue
+                      placeholder={prioritiesLoading ? "Loading..." : "Select priority"}
+                    />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {priorities.map((p) => (
+                      <SelectItem key={p.id} value={p.id}>
+                        <div className="flex items-center gap-2">
+                          <span
+                            className="size-2 rounded-full inline-block shrink-0"
+                            style={{ backgroundColor: p.color_hex }}
+                          />
+                          {p.label}
+                        </div>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            />
             {errors.priority_id && (
               <p className="text-xs text-destructive">{errors.priority_id.message}</p>
             )}
@@ -260,10 +313,10 @@ const IssueForm = ({
               <Button variant="outline" className="w-full justify-between font-normal">
                 {selectedAssigneeId
                   ? (() => {
-                      const assignee = members.find((m) => m.id === selectedAssigneeId);
-                      return assignee
-                        ? assignee.display_name || assignee.username
-                        : "Select assignee";
+                      const user = userMap.get(selectedAssigneeId);
+                      return (
+                        user?.display_name || user?.username || `${selectedAssigneeId.slice(0, 8)}…`
+                      );
                     })()
                   : "Select assignee"}
                 <ChevronDown className="h-4 w-4 opacity-50" />
@@ -280,22 +333,26 @@ const IssueForm = ({
               </div>
               <div className="max-h-48 overflow-y-auto p-1">
                 {filteredMembers.map((member) => {
-                  const isSelected = selectedAssigneeId === member.id;
+                  const isSelected = selectedAssigneeId === member.user_id;
+                  const user = userMap.get(member.user_id);
+                  const displayName =
+                    user?.display_name || user?.username || `${member.user_id.slice(0, 8)}…`;
+                  const initial = displayName.charAt(0).toUpperCase();
                   return (
                     <button
                       key={member.id}
                       type="button"
                       onClick={() => {
-                        selectAssignee(member.id);
+                        selectAssignee(member.user_id);
                         setAssigneeSearch("");
                       }}
                       className="flex items-center justify-between gap-2 px-2 py-1.5 rounded cursor-pointer hover:bg-muted w-full text-left"
                     >
                       <div className="flex items-center gap-2">
                         <div className="w-6 h-6 rounded-full bg-amber-500 flex items-center justify-center text-white text-xs font-bold shrink-0">
-                          {(member.display_name || member.username).charAt(0).toUpperCase()}
+                          {initial}
                         </div>
-                        <span className="text-sm">{member.display_name || member.username}</span>
+                        <span className="text-sm">{displayName}</span>
                       </div>
                       {isSelected && <Check className="h-4 w-4 text-amber-500" />}
                     </button>
