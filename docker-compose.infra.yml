@@ -1,5 +1,13 @@
+# =============================================================================
+# LOCAL DEVELOPMENT ONLY
+# Postgres services below are used for local development and testing only.
+# In production, both services connect to Amazon RDS (see .env for DATABASE_URL).
+# To start local infra: make infra-up
+# To run prod migrations against RDS: make migrate-prod
+# =============================================================================
+
 services:
-  # Auth DB — PostgreSQL for auth-service
+  # Auth DB — PostgreSQL for auth-service (LOCAL DEV ONLY)
   auth_db:
     image: postgres:16-alpine
     container_name: auth_db
@@ -18,7 +26,7 @@ services:
       timeout: 5s
       retries: 5
 
-  # Project DB — PostgreSQL for project-service
+  # Project DB — PostgreSQL for project-service (LOCAL DEV ONLY)
   project_db:
     image: postgres:16-alpine
     container_name: project_db
