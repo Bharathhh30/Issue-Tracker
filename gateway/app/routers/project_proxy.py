@@ -1,0 +1,62 @@
+"""Proxy router — forwards /api/v1/projects/* and /api/v1/issues/* to project-service:8002."""
+
+import httpx
+from fastapi import APIRouter, Request, Response
+
+from app.clients import get_project_client
+from app.schemas.errors import BadGatewayErrorResponse
+
+router = APIRouter(tags=["project-proxy"])
+
+
+@router.api_route(
+    "/projects/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"]
+)
+async def projects_proxy(path: str, request: Request) -> Response:
+    """Forward all /api/v1/projects/* requests to project-service."""
+    return await _proxy(f"/api/v1/projects/{path}", request)
+
+
+@router.api_route(
+    "/issues/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"]
+)
+async def issues_proxy(path: str, request: Request) -> Response:
+    """Forward all /api/v1/issues/* requests to project-service."""
+    return await _proxy(f"/api/v1/issues/{path}", request)
+
+
+async def _proxy(url_path: str, request: Request) -> Response:
+    """Shared proxy helper — forwards request to project-service and returns response."""
+    client = get_project_client()
+
+    url = url_path
+    if request.url.query:
+        url = f"{url}?{request.url.query}"
+
+    headers = dict(request.headers)
+    for hop_header in ("host", "connection", "transfer-encoding"):
+        headers.pop(hop_header, None)
+
+    body = await request.body()
+
+    try:
+        upstream_response = await client.request(
+            method=request.method,
+            url=url,
+            headers=headers,
+            content=body,
+        )
+    except httpx.ConnectError:
+        error = BadGatewayErrorResponse()
+        return Response(
+            content=error.model_dump_json(),
+            status_code=502,
+            media_type="application/json",
+        )
+
+    return Response(
+        content=upstream_response.content,
+        status_code=upstream_response.status_code,
+        headers=dict(upstream_response.headers),
+        media_type=upstream_response.headers.get("content-type"),
+    )

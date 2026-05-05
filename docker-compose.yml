@@ -1,1 +1,126 @@
-# Docker Compose configuration
+# Docker Compose — full application stack
+# Usage: docker-compose -f docker-compose.infra.yml -f docker-compose.yml up
+
+services:
+  # --- API Gateway (port 8000) ---
+  gateway:
+    build: ./gateway
+    container_name: gateway
+    ports:
+      - "8000:8000"
+    environment:
+      - ENVIRONMENT=development
+      - AUTH_SERVICE_URL=http://auth-service:8001
+      - PROJECT_SERVICE_URL=http://project-service:8002
+      - REDIS_URL=redis://redis:6379/0
+      - REDIS_BLACKLIST_URL=redis://redis:6379/1
+      - JWT_PUBLIC_KEY=${JWT_PUBLIC_KEY}
+      - RATE_LIMIT_MAX=100
+      - RATE_LIMIT_WINDOW_SEC=60
+      - CORS_ORIGINS=http://localhost:3000,http://localhost:5173
+    depends_on:
+      redis:
+        condition: service_healthy
+      auth-service:
+        condition: service_started
+      project-service:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  # --- Auth Service (port 8001) ---
+  auth-service:
+    build: ./auth-service
+    container_name: auth-service
+    ports:
+      - "8001:8001"
+    env_file:
+      - ./auth-service/.env
+    depends_on:
+      auth_db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # --- Project Service (port 8002) ---
+  project-service:
+    build: ./project-service
+    container_name: project-service
+    ports:
+      - "8002:8002"
+    env_file:
+      - ./project-service/.env
+    depends_on:
+      project_db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # --- Nginx (port 80) ---
+  nginx:
+    build: ./nginx
+    container_name: nginx
+    ports:
+      - "80:80"
+    depends_on:
+      gateway:
+        condition: service_healthy
+
+  # --- Infrastructure (mirrors docker-compose.infra.yml for full-stack) ---
+  auth_db:
+    image: postgres:16-alpine
+    container_name: auth_db
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: auth_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - auth_db_data:/var/lib/postgresql/data
+      - ./infra/postgres/init-auth-db.sql:/docker-entrypoint-initdb.d/init-auth-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d auth_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  project_db:
+    image: postgres:16-alpine
+    container_name: project_db
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: project_db
+    ports:
+      - "5440:5432"
+    volumes:
+      - project_db_data:/var/lib/postgresql/data
+      - ./infra/postgres/init-project-db.sql:/docker-entrypoint-initdb.d/init-project-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d project_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  auth_db_data:
+  project_db_data:
+  redis_data:
