@@ -1,9 +1,10 @@
 """Proxy router — forwards /api/v1/projects/* and /api/v1/issues/* to project-service:8002."""
 
 import httpx
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, Depends, Request, Response
 
 from app.clients import get_project_client
+from app.dependencies import TokenPayload, verify_jwt
 from app.schemas.errors import BadGatewayErrorResponse
 
 router = APIRouter(tags=["project-proxy"])
@@ -12,21 +13,31 @@ router = APIRouter(tags=["project-proxy"])
 @router.api_route(
     "/projects/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"]
 )
-async def projects_proxy(path: str, request: Request) -> Response:
+async def projects_proxy(
+    path: str,
+    request: Request,
+    token_payload: TokenPayload | None = Depends(verify_jwt),
+) -> Response:
     """Forward all /api/v1/projects/* requests to project-service."""
-    return await _proxy(f"/api/v1/projects/{path}", request)
+    return await _proxy(f"/api/v1/projects/{path}", request, token_payload)
 
 
 @router.api_route(
     "/issues/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"]
 )
-async def issues_proxy(path: str, request: Request) -> Response:
+async def issues_proxy(
+    path: str,
+    request: Request,
+    token_payload: TokenPayload | None = Depends(verify_jwt),
+) -> Response:
     """Forward all /api/v1/issues/* requests to project-service."""
-    return await _proxy(f"/api/v1/issues/{path}", request)
+    return await _proxy(f"/api/v1/issues/{path}", request, token_payload)
 
 
-async def _proxy(url_path: str, request: Request) -> Response:
-    """Shared proxy helper — forwards request to project-service and returns response."""
+async def _proxy(
+    url_path: str, request: Request, token_payload: TokenPayload | None
+) -> Response:
+    """Shared proxy helper — forwards request to project-service with user headers."""
     client = get_project_client()
 
     url = url_path
@@ -36,6 +47,12 @@ async def _proxy(url_path: str, request: Request) -> Response:
     headers = dict(request.headers)
     for hop_header in ("host", "connection", "transfer-encoding"):
         headers.pop(hop_header, None)
+
+    # Inject user identity headers — project routes always require auth
+    if token_payload is not None:
+        headers["X-User-Id"] = token_payload.user_id
+        headers["X-User-Role"] = token_payload.role
+        headers["X-User-Email"] = token_payload.email
 
     body = await request.body()
 

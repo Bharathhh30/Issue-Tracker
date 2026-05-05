@@ -3,10 +3,12 @@
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
+import httpx
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse, Response
 
-from app.clients import close_clients, init_clients
+from app.clients import close_clients, get_auth_client, init_clients
 from app.config import settings
 from app.middleware.rate_limit import RateLimitMiddleware
 from app.middleware.request_id import RequestIDMiddleware
@@ -65,3 +67,21 @@ app.include_router(project_router, prefix="/api/v1")
 async def health_check() -> dict[str, str]:
     """Liveness probe — returns 200 immediately, no upstream calls."""
     return {"status": "ok", "service": settings.SERVICE_NAME}
+
+
+@app.get("/.well-known/jwks.json", tags=["auth-proxy"])
+async def jwks_proxy() -> Response:
+    """Proxy the JWKS endpoint from auth-service — public, no JWT required."""
+    client = get_auth_client()
+    try:
+        resp = await client.get("/.well-known/jwks.json")
+    except httpx.ConnectError:
+        return JSONResponse(
+            content={"detail": "Upstream service unavailable.", "code": "BAD_GATEWAY"},
+            status_code=502,
+        )
+    return Response(
+        content=resp.content,
+        status_code=resp.status_code,
+        media_type="application/json",
+    )
