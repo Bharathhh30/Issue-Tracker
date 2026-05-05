@@ -985,6 +985,9 @@ class TestGetProjectRoles:
             code: str = "PROJECT_MANAGER"
             label: str = "Project Manager"
             project_id: object = None
+            can_write_issues: bool = True
+            can_delete_issues: bool = True
+            can_delete_project: bool = True
 
         mock_svc.return_value = [FullRole()]
 
@@ -1013,6 +1016,9 @@ class TestGetProjectRoles:
             code: str
             label: str
             project_id: object
+            can_write_issues: bool = False
+            can_delete_issues: bool = False
+            can_delete_project: bool = False
 
         mock_svc.return_value = [
             R(

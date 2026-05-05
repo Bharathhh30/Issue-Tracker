@@ -22,6 +22,9 @@ class ProjectRoleResponse(BaseModel):
     code: str
     label: str
     project_id: uuid.UUID | None
+    can_write_issues: bool
+    can_delete_issues: bool
+    can_delete_project: bool
 
 
 class ProjectMemberResponse(BaseModel):
@@ -71,6 +74,14 @@ class UpdateMemberRoleRequest(BaseModel):
 class CreateRoleRequest(BaseModel):
     code: str = Field(..., min_length=1, max_length=50, pattern=r"^[A-Z_]+$")
     label: str = Field(..., min_length=1, max_length=100)
+    can_write_issues: bool = False
+    can_delete_issues: bool = False
+
+
+class UpdateRoleRequest(BaseModel):
+    label: str | None = Field(None, min_length=1, max_length=100)
+    can_write_issues: bool | None = None
+    can_delete_issues: bool | None = None
 
 
 # ─────────────────────────────────────────────────────────────────────────────

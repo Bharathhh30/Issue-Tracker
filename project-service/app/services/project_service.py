@@ -237,6 +237,9 @@ async def create_role(
     code: str,
     label: str,
     current_user_id: uuid.UUID,
+    *,
+    can_write_issues: bool = False,
+    can_delete_issues: bool = False,
 ) -> ProjectRole:
     """Create a new project-scoped role. Requires PROJECT_MANAGER role."""
     project_repo = ProjectRepository(session)
@@ -248,7 +251,57 @@ async def create_role(
 
     await _require_project_manager(member_repo, project_id, current_user_id)
 
-    role = await member_repo.create_project_role(project_id, code, label)
+    role = await member_repo.create_project_role(
+        project_id,
+        code,
+        label,
+        can_write_issues=can_write_issues,
+        can_delete_issues=can_delete_issues,
+    )
+
+    try:
+        await session.commit()
+    except Exception as e:
+        await session.rollback()
+        raise DatabaseException(detail=f"Commit failed: {e}") from e
+
+    return role
+
+
+async def update_role(
+    session: AsyncSession,
+    project_id: uuid.UUID,
+    role_id: uuid.UUID,
+    current_user_id: uuid.UUID,
+    *,
+    label: str | None = None,
+    can_write_issues: bool | None = None,
+    can_delete_issues: bool | None = None,
+) -> ProjectRole:
+    """Update a project-scoped role's label or permissions. Requires PROJECT_MANAGER.
+
+    The global PROJECT_MANAGER role (project_id IS NULL) cannot be modified.
+    """
+    project_repo = ProjectRepository(session)
+    member_repo = MemberRepository(session)
+
+    project = await project_repo.get_by_id(project_id)
+    if not project or project.is_deleted:
+        raise ProjectNotFoundException(str(project_id))
+
+    await _require_project_manager(member_repo, project_id, current_user_id)
+
+    role = await member_repo.get_role_by_id(role_id, project_id=project_id)
+    # Only project-scoped roles (project_id IS NOT NULL) can be updated
+    if not role or role.project_id is None:
+        raise RoleNotFoundException(str(role_id))
+
+    role = await member_repo.update_project_role(
+        role,
+        label=label,
+        can_write_issues=can_write_issues,
+        can_delete_issues=can_delete_issues,
+    )
 
     try:
         await session.commit()
@@ -270,7 +323,7 @@ async def add_member(
     member_repo = MemberRepository(session)
 
     project = await project_repo.get_by_id(project_id)
-    if not project:
+    if not project or project.is_deleted:
         raise ProjectNotFoundException(str(project_id))
 
     await _require_project_manager(member_repo, project_id, current_user_id)

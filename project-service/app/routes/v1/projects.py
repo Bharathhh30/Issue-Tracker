@@ -20,6 +20,7 @@ from app.schemas.project import (
     ProjectSummaryResponse,
     ProjectUpdate,
     UpdateMemberRoleRequest,
+    UpdateRoleRequest,
     UserProjectsResponse,
 )
 from app.schemas.response import DataResponse
@@ -195,6 +196,36 @@ async def create_project_role(
         code=body.code,
         label=body.label,
         current_user_id=user.id,
+        can_write_issues=body.can_write_issues,
+        can_delete_issues=body.can_delete_issues,
+    )
+    return DataResponse(data=ProjectRoleResponse.model_validate(role))
+
+
+@router.patch(
+    "/{project_id}/roles/{role_id}",
+    response_model=DataResponse[ProjectRoleResponse],
+)
+async def update_project_role(
+    project_id: uuid.UUID,
+    role_id: uuid.UUID,
+    body: UpdateRoleRequest,
+    user: CurrentUser = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+) -> DataResponse[ProjectRoleResponse]:
+    """Update a project-scoped role's label or permissions. Requires PROJECT_MANAGER role.
+
+    Only project-scoped roles can be updated — the global PROJECT_MANAGER role
+    cannot be modified. Returns 404 if the role does not belong to this project.
+    """
+    role = await project_service.update_role(
+        session,
+        project_id=project_id,
+        role_id=role_id,
+        current_user_id=user.id,
+        label=body.label,
+        can_write_issues=body.can_write_issues,
+        can_delete_issues=body.can_delete_issues,
     )
     return DataResponse(data=ProjectRoleResponse.model_validate(role))
 
