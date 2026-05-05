@@ -723,12 +723,20 @@ class TestIssueServiceGetByIdUnit:
 
     @patch("app.services.issue_service.IssueRepository")
     @patch("app.services.issue_service.MemberRepository")
-    async def test_get_issue_user_not_member(self, MockMemberRepo, MockIssueRepo):
+    @patch("app.services.issue_service.ProjectRepository")
+    async def test_get_issue_user_not_member(
+        self, MockProjectRepo, MockMemberRepo, MockIssueRepo
+    ):
         from app.services.issue_service import get_issue_by_id
 
         mock_session = AsyncMock()
         mock_issue_repo = MockIssueRepo.return_value
         mock_issue_repo.get_by_id = AsyncMock(return_value=StubIssue())
+
+        mock_project_repo = MockProjectRepo.return_value
+        mock_project_repo.get_by_id = AsyncMock(
+            return_value=StubProject(is_deleted=False)
+        )
 
         mock_member_repo = MockMemberRepo.return_value
         mock_member_repo.is_member = AsyncMock(return_value=False)
@@ -738,7 +746,10 @@ class TestIssueServiceGetByIdUnit:
 
     @patch("app.services.issue_service.IssueRepository")
     @patch("app.services.issue_service.MemberRepository")
-    async def test_get_issue_success(self, MockMemberRepo, MockIssueRepo):
+    @patch("app.services.issue_service.ProjectRepository")
+    async def test_get_issue_success(
+        self, MockProjectRepo, MockMemberRepo, MockIssueRepo
+    ):
         from app.services.issue_service import get_issue_by_id
 
         mock_session = AsyncMock()
@@ -746,6 +757,11 @@ class TestIssueServiceGetByIdUnit:
 
         mock_issue_repo = MockIssueRepo.return_value
         mock_issue_repo.get_by_id = AsyncMock(return_value=stub)
+
+        mock_project_repo = MockProjectRepo.return_value
+        mock_project_repo.get_by_id = AsyncMock(
+            return_value=StubProject(is_deleted=False)
+        )
 
         mock_member_repo = MockMemberRepo.return_value
         mock_member_repo.is_member = AsyncMock(return_value=True)
@@ -1191,8 +1207,9 @@ class TestIssueServiceUpdateUnit:
 
     @patch("app.services.issue_service.IssueRepository")
     @patch("app.services.issue_service.MemberRepository")
+    @patch("app.services.issue_service.ProjectRepository")
     async def test_update_issue_viewer_cannot_write(
-        self, MockMemberRepo, MockIssueRepo
+        self, MockProjectRepo, MockMemberRepo, MockIssueRepo
     ):
         from app.services.issue_service import update_issue
         from tests.conftest import StubProjectMember, StubProjectRole
@@ -1200,6 +1217,11 @@ class TestIssueServiceUpdateUnit:
         mock_session = AsyncMock()
         mock_issue_repo = MockIssueRepo.return_value
         mock_issue_repo.get_by_id = AsyncMock(return_value=StubIssue())
+
+        mock_project_repo = MockProjectRepo.return_value
+        mock_project_repo.get_by_id = AsyncMock(
+            return_value=StubProject(is_deleted=False)
+        )
 
         viewer_role = StubProjectRole(code="VIEWER", label="Viewer")
         viewer_role.can_write_issues = False
@@ -1213,7 +1235,10 @@ class TestIssueServiceUpdateUnit:
 
     @patch("app.services.issue_service.IssueRepository")
     @patch("app.services.issue_service.MemberRepository")
-    async def test_update_issue_success(self, MockMemberRepo, MockIssueRepo):
+    @patch("app.services.issue_service.ProjectRepository")
+    async def test_update_issue_success(
+        self, MockProjectRepo, MockMemberRepo, MockIssueRepo
+    ):
         from app.services.issue_service import update_issue
         from tests.conftest import StubProjectMember, StubProjectRole
 
@@ -1221,10 +1246,15 @@ class TestIssueServiceUpdateUnit:
         stub = StubIssue()
 
         mock_issue_repo = MockIssueRepo.return_value
-        mock_issue_repo.get_by_id = AsyncMock(return_value=stub)
-
         updated_stub = StubIssue(title="Updated")
+        # First call: fetch the issue to update. Second call: re-fetch after commit.
+        mock_issue_repo.get_by_id = AsyncMock(side_effect=[stub, updated_stub])
         mock_issue_repo.update = AsyncMock(return_value=updated_stub)
+
+        mock_project_repo = MockProjectRepo.return_value
+        mock_project_repo.get_by_id = AsyncMock(
+            return_value=StubProject(is_deleted=False)
+        )
 
         pm_role = StubProjectRole(code="PROJECT_MANAGER")
         pm_role.can_write_issues = True
@@ -1264,8 +1294,9 @@ class TestIssueServiceDeleteUnit:
 
     @patch("app.services.issue_service.IssueRepository")
     @patch("app.services.issue_service.MemberRepository")
+    @patch("app.services.issue_service.ProjectRepository")
     async def test_delete_issue_viewer_cannot_delete(
-        self, MockMemberRepo, MockIssueRepo
+        self, MockProjectRepo, MockMemberRepo, MockIssueRepo
     ):
         from app.services.issue_service import delete_issue
         from tests.conftest import StubProjectMember, StubProjectRole
@@ -1273,6 +1304,11 @@ class TestIssueServiceDeleteUnit:
         mock_session = AsyncMock()
         mock_issue_repo = MockIssueRepo.return_value
         mock_issue_repo.get_by_id = AsyncMock(return_value=StubIssue())
+
+        mock_project_repo = MockProjectRepo.return_value
+        mock_project_repo.get_by_id = AsyncMock(
+            return_value=StubProject(is_deleted=False)
+        )
 
         viewer_role = StubProjectRole(code="VIEWER", label="Viewer")
         viewer_role.can_write_issues = False
@@ -1286,7 +1322,10 @@ class TestIssueServiceDeleteUnit:
 
     @patch("app.services.issue_service.IssueRepository")
     @patch("app.services.issue_service.MemberRepository")
-    async def test_delete_issue_success(self, MockMemberRepo, MockIssueRepo):
+    @patch("app.services.issue_service.ProjectRepository")
+    async def test_delete_issue_success(
+        self, MockProjectRepo, MockMemberRepo, MockIssueRepo
+    ):
         from app.services.issue_service import delete_issue
         from tests.conftest import StubProjectMember, StubProjectRole
 
@@ -1296,6 +1335,11 @@ class TestIssueServiceDeleteUnit:
         mock_issue_repo = MockIssueRepo.return_value
         mock_issue_repo.get_by_id = AsyncMock(return_value=stub)
         mock_issue_repo.soft_delete = AsyncMock(return_value=stub)
+
+        mock_project_repo = MockProjectRepo.return_value
+        mock_project_repo.get_by_id = AsyncMock(
+            return_value=StubProject(is_deleted=False)
+        )
 
         pm_role = StubProjectRole(code="PROJECT_MANAGER")
         pm_role.can_write_issues = True

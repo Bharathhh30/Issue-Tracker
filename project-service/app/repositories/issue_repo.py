@@ -60,9 +60,9 @@ class IssueRepository:
                     self.session.add(issue_tag)
                 await self.session.flush()
 
-            await self.session.refresh(
-                issue, attribute_names=["status", "priority", "tags"]
-            )
+            # Return the issue as-is; the service re-queries via get_by_id()
+            # after commit to populate all selectinload chains (including
+            # the nested IssueTag.tag relationship).
             return issue
         except IntegrityError as e:
             await self.session.rollback()

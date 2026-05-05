@@ -101,8 +101,10 @@ async def create_issue(
         await session.rollback()
         raise DatabaseException(detail=f"Commit failed: {e}") from e
 
-    await session.refresh(issue, attribute_names=["status", "priority", "tags"])
-    return issue
+    # Re-query after commit so all selectinload chains (including IssueTag.tag)
+    # are populated. session.refresh() does not load nested relationships.
+    refreshed = await issue_repo.get_by_id(issue.id)
+    return refreshed  # type: ignore[return-value]  # cannot be None — just created
 
 
 async def get_issue_by_id(
@@ -112,10 +114,16 @@ async def get_issue_by_id(
 ) -> Issue:
     member_repo = MemberRepository(session)
     issue_repo = IssueRepository(session)
+    project_repo = ProjectRepository(session)
 
     issue = await issue_repo.get_by_id(issue_id)
     if not issue:
         raise IssueNotFoundException(str(issue_id))
+
+    # Verify the issue's project exists and is not deleted
+    project = await project_repo.get_by_id(issue.project_id)
+    if not project or project.is_deleted:
+        raise ProjectNotFoundException(str(issue.project_id))
 
     # Verify user is a member of the issue's project
     await _require_membership(member_repo, issue.project_id, user_id)
@@ -197,12 +205,18 @@ async def update_issue(
 ) -> Issue:
     member_repo = MemberRepository(session)
     issue_repo = IssueRepository(session)
+    project_repo = ProjectRepository(session)
     tag_repo = TagRepository(session)
 
     # Fetch the issue (already filters is_deleted)
     issue = await issue_repo.get_by_id(issue_id)
     if not issue:
         raise IssueNotFoundException(str(issue_id))
+
+    # Verify the issue's project is not deleted
+    project = await project_repo.get_by_id(issue.project_id)
+    if not project or project.is_deleted:
+        raise ProjectNotFoundException(str(issue.project_id))
 
     # Verify user has write permission on the issue's project
     await _require_write_permission(
@@ -239,8 +253,10 @@ async def update_issue(
         await session.rollback()
         raise DatabaseException(detail=f"Commit failed: {e}") from e
 
-    await session.refresh(updated_issue, attribute_names=["status", "priority", "tags"])
-    return updated_issue
+    # Re-query after commit so all selectinload chains (including IssueTag.tag)
+    # are populated. session.refresh() does not load nested relationships.
+    refreshed = await issue_repo.get_by_id(updated_issue.id)
+    return refreshed  # type: ignore[return-value]  # cannot be None — just updated
 
 
 async def delete_issue(
@@ -250,11 +266,17 @@ async def delete_issue(
 ) -> None:
     member_repo = MemberRepository(session)
     issue_repo = IssueRepository(session)
+    project_repo = ProjectRepository(session)
 
     # Fetch the issue (already filters is_deleted)
     issue = await issue_repo.get_by_id(issue_id)
     if not issue:
         raise IssueNotFoundException(str(issue_id))
+
+    # Verify the issue's project is not deleted
+    project = await project_repo.get_by_id(issue.project_id)
+    if not project or project.is_deleted:
+        raise ProjectNotFoundException(str(issue.project_id))
 
     # Verify user has write permission on the issue's project
     await _require_write_permission(
