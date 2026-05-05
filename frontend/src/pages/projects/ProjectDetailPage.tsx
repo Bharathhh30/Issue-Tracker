@@ -33,6 +33,10 @@ import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 
+import IssueFilterBar from "@/components/projects/IssueFilterBar";
+import { useDebounce } from "@/hooks/useDebounce";
+import type { IssueFilters } from "@/types/issue";
+
 interface ProjectDetailPageParams extends Record<string, string | undefined> {
   projectId: string;
 }
@@ -42,11 +46,17 @@ const ProjectDetailPage = () => {
   const navigate = useNavigate();
   const { data: project, isLoading, isError, error, refetch } = useProject(projectId || "");
   const { data: owner } = useUser(project?.owner_id ?? "");
-  const { data: issuesResponse, isLoading: issuesLoading } = useIssues(projectId);
-  const issues = issuesResponse?.data ?? [];
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [createIssueOpen, setCreateIssueOpen] = useState(false);
+  const [filters, setFilters] = useState<Omit<IssueFilters, "search" | "limit" | "offset">>({});
+  const [search, setSearch] = useState("");
+  const debouncedSearch = useDebounce(search, 300);
+  const { data: issuesResponse, isLoading: issuesLoading } = useIssues(projectId, {
+    ...filters,
+    ...(debouncedSearch ? { search: debouncedSearch } : {}),
+  });
+  const issues = issuesResponse?.data ?? [];
 
   const deleteProject = useDeleteProject({
     onSuccess: () => {
@@ -207,7 +217,15 @@ const ProjectDetailPage = () => {
           </TabsList>
 
           <TabsContent value="issues" className="mt-4">
-            <div className="flex items-center justify-between mb-4">
+            <IssueFilterBar
+              projectId={projectId}
+              filters={filters}
+              search={search}
+              onFiltersChange={setFilters}
+              onSearchChange={setSearch}
+            />
+
+            <div className="flex items-center justify-between mb-4 mt-4">
               <p className="text-sm text-muted-foreground">
                 {issues.length} {issues.length === 1 ? "issue" : "issues"}
               </p>
