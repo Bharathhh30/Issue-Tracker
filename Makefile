@@ -19,10 +19,12 @@ ENV_FILE        := $(AUTH_DIR)/.env
 GREEN  := \033[0;32m
 YELLOW := \033[1;33m
 CYAN   := \033[0;36m
+RED    := \033[0;31m
 RESET  := \033[0m
 
 .PHONY: install gen-keys setup-env infra-up infra-down \
         migrate migrate-auth migrate-project \
+        migrate-prod migrate-prod-auth migrate-prod-project \
         lint lint-fix test-auth test-project test clean help
 
 # ============================================================
@@ -133,6 +135,35 @@ migrate-project:
 	@echo -e "$(YELLOW)Running Alembic migrations for project-service...$(RESET)"
 	cd $(PROJECT_DIR) && alembic upgrade head
 	@echo -e "$(GREEN)✔  project-service migrations done$(RESET)"
+
+# ============================================================
+#  migrate-prod — run migrations against production RDS
+#  Pass RDS URLs as env vars:
+#    make migrate-prod \
+#      DATABASE_URL_AUTH=postgresql+asyncpg://auth_app:pass@<rds-endpoint>:5432/auth_db?ssl=require \
+#      DATABASE_URL_PROJECT=postgresql+asyncpg://project_app:pass@<rds-endpoint>:5432/project_db?ssl=require
+# ============================================================
+migrate-prod: migrate-prod-auth migrate-prod-project
+
+migrate-prod-auth:
+	@echo -e "$(YELLOW)Running Alembic migrations for auth-service (production/RDS)...$(RESET)"
+	@if [ -z "$(DATABASE_URL_AUTH)" ]; then \
+		echo -e "$(RED)✖  DATABASE_URL_AUTH is not set.$(RESET)"; \
+		echo -e "$(RED)   Usage: make migrate-prod-auth DATABASE_URL_AUTH=postgresql+asyncpg://...$(RESET)"; \
+		exit 1; \
+	fi
+	cd $(AUTH_DIR) && DATABASE_URL=$(DATABASE_URL_AUTH) alembic upgrade head
+	@echo -e "$(GREEN)✔  auth-service production migrations done$(RESET)"
+
+migrate-prod-project:
+	@echo -e "$(YELLOW)Running Alembic migrations for project-service (production/RDS)...$(RESET)"
+	@if [ -z "$(DATABASE_URL_PROJECT)" ]; then \
+		echo -e "$(RED)✖  DATABASE_URL_PROJECT is not set.$(RESET)"; \
+		echo -e "$(RED)   Usage: make migrate-prod-project DATABASE_URL_PROJECT=postgresql+asyncpg://...$(RESET)"; \
+		exit 1; \
+	fi
+	cd $(PROJECT_DIR) && DATABASE_URL=$(DATABASE_URL_PROJECT) alembic upgrade head
+	@echo -e "$(GREEN)✔  project-service production migrations done$(RESET)"
 
 # ============================================================
 #  lint
