@@ -72,9 +72,28 @@ def create_test_token(
     return jwt.encode(claims, signing_key, algorithm=algorithm)
 
 
+def _make_mock_httpx_client(
+    status_code: int = 200, content: bytes = b"{}"
+) -> AsyncMock:
+    """Create a mock httpx.AsyncClient that returns a canned response."""
+    mock_response = AsyncMock()
+    mock_response.content = content
+    mock_response.status_code = status_code
+    mock_response.headers = {"content-type": "application/json"}
+
+    mock_client = AsyncMock()
+    mock_client.request = AsyncMock(return_value=mock_response)
+    mock_client.get = AsyncMock(return_value=mock_response)
+    return mock_client
+
+
 # Mock Redis that returns no blacklisted tokens by default
 _mock_redis = AsyncMock()
 _mock_redis.exists = AsyncMock(return_value=0)
+
+# Mock httpx clients for upstream services
+_mock_auth_client = _make_mock_httpx_client(200, b'{"status": "ok"}')
+_mock_project_client = _make_mock_httpx_client(200, b'{"status": "ok"}')
 
 
 @pytest_asyncio.fixture()
@@ -85,9 +104,16 @@ async def client():
         patch("app.redis.client.get_redis_pool", return_value=_mock_redis),
         patch("app.redis.client.get_blacklist_pool", return_value=_mock_redis),
         patch("app.redis.client.get_blacklist_redis", return_value=_mock_redis),
+        patch("app.dependencies.get_blacklist_redis", return_value=_mock_redis),
         patch("app.clients.init_clients", new_callable=AsyncMock),
         patch("app.clients.close_clients", new_callable=AsyncMock),
         patch("app.redis.client.close_redis_pools", new_callable=AsyncMock),
+        patch("app.routers.auth_proxy.get_auth_client", return_value=_mock_auth_client),
+        patch(
+            "app.routers.project_proxy.get_project_client",
+            return_value=_mock_project_client,
+        ),
+        patch("app.main.get_auth_client", return_value=_mock_auth_client),
     ):
         from app.main import app
 
