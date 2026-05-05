@@ -25,25 +25,21 @@ const CreateIssueDialog = ({
   });
 
   const handleSubmit = async (data: IssueFormData) => {
-    try {
-      const payload: CreateIssuePayload = {
-        project_id: projectId,
-        title: data.title,
-        description: data.description || null,
-        status_id: data.status_id,
-        priority_id: data.priority_id,
-        assignee_id: data.assignee_id ?? null,
-        due_date: data.due_date ? format(data.due_date, "yyyy-MM-dd") : null,
-        story_points: data.story_points ?? null,
-        existing_tag_ids: data.existing_tag_ids ?? [],
-        new_tags: data.new_tags ?? [],
-      };
+    const payload: CreateIssuePayload = {
+      project_id: projectId,
+      title: data.title,
+      description: data.description || null,
+      status_id: data.status_id,
+      priority_id: data.priority_id,
+      assignee_id: data.assignee_id ?? null,
+      due_date: data.due_date ? format(data.due_date, "yyyy-MM-dd") : null,
+      story_points: data.story_points ?? null,
+      existing_tag_ids: data.existing_tag_ids ?? [],
+      new_tags: data.new_tags ?? [],
+    };
 
-      await mutateAsync(payload);
-    } catch (error) {
-      console.error("Failed to create issue:", error);
-      // Error handling is managed by TanStack Query
-    }
+    await mutateAsync(payload); // throws on error — let it propagate
+    // onOpenChange(false) is handled by onSuccess callback
   };
 
   return (

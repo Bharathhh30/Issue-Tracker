@@ -54,6 +54,8 @@ export interface ProjectRole {
   code: string;
   label: string;
   project_id: string | null;
+  can_write_issues: boolean;
+  can_delete_issues: boolean;
 }
 
 export interface ProjectMember {
@@ -72,6 +74,8 @@ export interface UserListItem {
 export interface CreateRolePayload {
   code: string;
   label: string;
+  can_write_issues: boolean;
+  can_delete_issues: boolean;
 }
 
 export interface AddMemberPayload {

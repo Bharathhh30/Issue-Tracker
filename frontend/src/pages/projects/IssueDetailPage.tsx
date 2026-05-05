@@ -15,8 +15,11 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { useAllUsers } from "@/hooks/useAllUsers";
+import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { useDeleteIssue } from "@/hooks/useDeleteIssue";
 import { useIssue } from "@/hooks/useIssue";
+import { useProject } from "@/hooks/useProject";
+import { useProjectMembers } from "@/hooks/useProjectMembers";
 import { useUpdateIssue } from "@/hooks/useUpdateIssue";
 import { queryKeys } from "@/lib/queryKeys";
 import { issueService } from "@/services/issue.service";
@@ -51,6 +54,9 @@ const IssueDetailPage = () => {
   const queryClient = useQueryClient();
 
   const { data: issue, isLoading, isError, error } = useIssue(issueId ?? "");
+  const { data: project } = useProject(projectId ?? "");
+  const { data: members } = useProjectMembers(projectId ?? "");
+  const { data: currentUser } = useCurrentUser();
   const { data: allUsers = [] } = useAllUsers();
   const [liveDescription, setLiveDescription] = useState(issue?.description ?? "");
 
@@ -60,6 +66,13 @@ const IssueDetailPage = () => {
     for (const u of allUsers) map.set(u.id, u);
     return map;
   }, [allUsers]);
+
+  // Derive current user permissions
+  const currentMember = members?.find((m) => m.user_id === currentUser?.id);
+  const canWriteIssues =
+    project?.owner_id === currentUser?.id || (currentMember?.role.can_write_issues ?? false);
+  const canDeleteIssues =
+    project?.owner_id === currentUser?.id || (currentMember?.role.can_delete_issues ?? false);
 
   useEffect(() => {
     setLiveDescription(issue?.description ?? "");
@@ -215,22 +228,26 @@ const IssueDetailPage = () => {
 
           {!isEditing && (
             <>
-              <Button
-                onClick={() => setIsEditing(true)}
-                variant="outline"
-                className="border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-800 shadow-sm hover:shadow transition-all duration-150 dark:border-zinc-700 dark:bg-zinc-800 dark:hover:bg-zinc-750 dark:text-zinc-200"
-              >
-                <Edit className="size-4 mr-2" />
-                Edit
-              </Button>
-              <Button
-                onClick={() => setShowDeleteDialog(true)}
-                variant="destructive"
-                className="bg-red-600 hover:bg-red-700 text-white transition-all duration-150"
-              >
-                <Trash2 className="size-4 mr-2" />
-                Delete
-              </Button>
+              {canWriteIssues && (
+                <Button
+                  onClick={() => setIsEditing(true)}
+                  variant="outline"
+                  className="border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-800 shadow-sm hover:shadow transition-all duration-150 dark:border-zinc-700 dark:bg-zinc-800 dark:hover:bg-zinc-750 dark:text-zinc-200"
+                >
+                  <Edit className="size-4 mr-2" />
+                  Edit
+                </Button>
+              )}
+              {canDeleteIssues && (
+                <Button
+                  onClick={() => setShowDeleteDialog(true)}
+                  variant="destructive"
+                  className="bg-red-600 hover:bg-red-700 text-white transition-all duration-150"
+                >
+                  <Trash2 className="size-4 mr-2" />
+                  Delete
+                </Button>
+              )}
             </>
           )}
         </div>
