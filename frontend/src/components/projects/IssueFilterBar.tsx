@@ -10,11 +10,11 @@ import {
 import { useIssuePriorities } from "@/hooks/useIssuePriorities";
 import { useIssueStatuses } from "@/hooks/useIssueStatuses";
 import { useProjectMembers } from "@/hooks/useProjectMembers";
+import { useProjectTags } from "@/hooks/useProjectTags";
 import type { IssueFilters } from "@/types/issue";
 import { Search, X } from "lucide-react";
 
 const ALL = "__all__";
-
 interface IssueFilterBarProps {
   projectId: string;
   filters: Omit<IssueFilters, "search" | "limit" | "offset">;
@@ -33,9 +33,14 @@ const IssueFilterBar = ({
   const { data: statuses } = useIssueStatuses();
   const { data: priorities } = useIssuePriorities();
   const { data: members } = useProjectMembers(projectId);
+  const { data: tags } = useProjectTags(projectId);
 
   const hasActiveFilters =
-    filters.status_id || filters.priority_id || filters.assignee_id || search;
+    filters.status_id ||
+    filters.priority_id ||
+    filters.assignee_id ||
+    filters.tag_ids?.length ||
+    search;
 
   const clearAll = () => {
     onFiltersChange({});
@@ -113,6 +118,35 @@ const IssueFilterBar = ({
         </SelectContent>
       </Select>
 
+      {/* Tags (multi-select) */}
+      {tags && tags.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          {tags.map((tag) => {
+            const isActive = filters.tag_ids?.includes(tag.id);
+            return (
+              <button
+                key={tag.id}
+                type="button"
+                onClick={() => {
+                  const current = filters.tag_ids ?? [];
+                  const next = isActive
+                    ? current.filter((id) => id !== tag.id)
+                    : [...current, tag.id];
+                  onFiltersChange({ ...filters, tag_ids: next.length ? next : undefined });
+                }}
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs border transition-colors ${
+                  isActive
+                    ? "bg-primary text-primary-foreground border-primary"
+                    : "bg-muted/50 text-muted-foreground border-border hover:bg-muted"
+                }`}
+              >
+                <span className="size-2 rounded-full" style={{ backgroundColor: tag.color }} />
+                {tag.name}
+              </button>
+            );
+          })}
+        </div>
+      )}
       {/* Clear */}
       {hasActiveFilters && (
         <Button variant="ghost" size="sm" onClick={clearAll} className="text-muted-foreground">

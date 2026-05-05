@@ -56,7 +56,12 @@ const ProjectDetailPage = () => {
     ...filters,
     ...(debouncedSearch ? { search: debouncedSearch } : {}),
   });
-  const issues = issuesResponse?.data ?? [];
+  const allIssues = issuesResponse?.data ?? [];
+  const issues = filters.tag_ids?.length
+    ? allIssues.filter((issue) =>
+        filters.tag_ids?.some((tagId) => issue.tags.some((t) => t.id === tagId))
+      )
+    : allIssues;
 
   const deleteProject = useDeleteProject({
     onSuccess: () => {
