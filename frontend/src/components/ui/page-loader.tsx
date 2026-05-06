@@ -1,13 +1,11 @@
-import { EncryptedText } from "@/components/ui/encrypted-text";
-import { Loader2 } from "lucide-react";
+﻿import { EncryptedText } from "@/components/ui/encrypted-text";
 import { useEffect, useState } from "react";
 
 const PROJECT_MESSAGES = [
-  "Fetching your projects...",
-  "Organizing your workspace...",
+  "Loading your projects...",
+  "Fetching project details...",
+  "Syncing team data...",
   "Almost there...",
-  "Loading team data...",
-  "Preparing your dashboard...",
 ];
 
 interface PageLoaderProps {
@@ -15,32 +13,29 @@ interface PageLoaderProps {
   messages?: string[];
 }
 
-export const PageLoader = ({ text, messages }: PageLoaderProps) => {
-  const list = messages ?? (text ? [text] : PROJECT_MESSAGES);
+export function PageLoader({ text, messages = PROJECT_MESSAGES }: PageLoaderProps) {
   const [index, setIndex] = useState(0);
-  const [key, setKey] = useState(0);
 
   useEffect(() => {
-    if (list.length <= 1) return;
+    if (messages.length <= 1) return;
     const interval = setInterval(() => {
-      setIndex((prev) => (prev + 1) % list.length);
-      setKey((prev) => prev + 1);
+      setIndex((prev) => (prev + 1) % messages.length);
     }, 2500);
     return () => clearInterval(interval);
-  }, [list.length]);
+  }, [messages]);
+
+  const displayText = text ?? messages[index];
 
   return (
-    <div className="flex flex-col items-center justify-center min-h-[60vh] gap-6">
-      <Loader2 className="size-8 animate-spin text-amber-600" />
+    <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4">
+      <div className="w-8 h-8 border-2 border-amber-500 border-t-transparent rounded-full animate-spin" />
       <EncryptedText
-        key={key}
-        text={list[index]}
-        className="text-sm text-muted-foreground font-mono tracking-wide"
-        revealDelayMs={60}
-        flipDelayMs={25}
-        encryptedClassName="text-muted-foreground/30"
-        revealedClassName="text-muted-foreground"
+        key={index}
+        text={displayText}
+        className="text-sm text-muted-foreground"
+        animateOn="mount"
+        speed={40}
       />
     </div>
   );
-};
+}

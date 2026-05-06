@@ -78,8 +78,8 @@ export interface IssueFilters {
   status_id?: string;
   priority_id?: string;
   assignee_id?: string;
-  tag_ids?: string[];
   search?: string;
+  tag_ids?: string[]; // multiple tag filter
   limit?: number;
   offset?: number;
 }

@@ -8,7 +8,9 @@ import type {
   ProjectListItem,
   ProjectMember,
   ProjectRole,
+  UpdateMemberRolePayload,
   UpdateProjectPayload,
+  UpdateRolePayload,
   UserProjectsResponse,
 } from "@/types/project";
 
@@ -70,6 +72,30 @@ export const projectService = {
   addMember: async (projectId: string, payload: AddMemberPayload): Promise<ProjectMember> => {
     const { data } = await apiClient.post<DataResponse<ProjectMember>>(
       `/api/v1/projects/${projectId}/members`,
+      payload
+    );
+    return data.data;
+  },
+
+  updateRole: async (
+    projectId: string,
+    roleId: string,
+    payload: UpdateRolePayload
+  ): Promise<ProjectRole> => {
+    const { data } = await apiClient.patch<DataResponse<ProjectRole>>(
+      `/api/v1/projects/${projectId}/roles/${roleId}`,
+      payload
+    );
+    return data.data;
+  },
+
+  updateMemberRole: async (
+    projectId: string,
+    memberId: string,
+    payload: UpdateMemberRolePayload
+  ): Promise<ProjectMember> => {
+    const { data } = await apiClient.patch<DataResponse<ProjectMember>>(
+      `/api/v1/projects/${projectId}/members/${memberId}`,
       payload
     );
     return data.data;

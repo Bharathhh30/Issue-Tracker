@@ -83,4 +83,14 @@ export interface AddMemberPayload {
   role_id: string;
 }
 
+export interface UpdateRolePayload {
+  label?: string;
+  can_write_issues?: boolean;
+  can_delete_issues?: boolean;
+}
+
+export interface UpdateMemberRolePayload {
+  role_id: string;
+}
+
 export type { DataResponse };
