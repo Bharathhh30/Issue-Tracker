@@ -1,5 +1,6 @@
 "use client";
 
+import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { SIDEBAR_COLLAPSED_KEY } from "@/lib/constants";
 import { ease } from "@/lib/motion";
 import { cn } from "@/lib/utils";
@@ -15,9 +16,9 @@ interface NavItem {
 }
 
 const navItems: NavItem[] = [
-  { label: "Dashboard", icon: LayoutDashboard, href: "/" },
-  { label: "Projects", icon: FolderKanban, href: "/projects" },
+  { label: "Projects", icon: FolderKanban, href: "/" },
   { label: "Issues", icon: CircleDot, href: "/issues" },
+  { label: "Dashboard", icon: LayoutDashboard, href: "/dashboard" },
   { label: "Settings", icon: Settings, href: "/settings" },
 ];
 
@@ -26,6 +27,7 @@ const Sidebar = () => {
     return localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "true";
   });
   const location = useLocation();
+  const { data: user } = useCurrentUser();
 
   return (
     <aside
@@ -74,6 +76,30 @@ const Sidebar = () => {
           );
         })}
       </nav>
+
+      {/* Profile Section */}
+      {user && (
+        <div className="border-t border-zinc-200 dark:border-zinc-800 p-3">
+          <Link
+            to="/profile"
+            className="flex items-center gap-3 hover:bg-zinc-100 dark:hover:bg-zinc-800/50 rounded-xl transition-colors p-2"
+          >
+            <div className="size-8 rounded-full bg-amber-600 text-white text-xs font-semibold flex items-center justify-center shrink-0">
+              {(user.display_name?.[0] ?? user.username?.[0] ?? "U").toUpperCase()}
+            </div>
+            {!collapsed && (
+              <div className="flex-1 min-w-0">
+                <div className="text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">
+                  {user.display_name || user.username}
+                </div>
+                <div className="text-xs text-zinc-500 dark:text-zinc-400 truncate">
+                  {user.email}
+                </div>
+              </div>
+            )}
+          </Link>
+        </div>
+      )}
     </aside>
   );
 };
