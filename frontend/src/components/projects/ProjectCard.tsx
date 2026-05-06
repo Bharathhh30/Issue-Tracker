@@ -14,10 +14,10 @@ interface ProjectCardProps {
 
 const ProjectCard = ({ project, role }: ProjectCardProps) => {
   return (
-    <Link to={`/projects/${project.id}`}>
+    <Link to={`/projects/${project.id}`} className="h-full">
       <motion.div
         className={cn(
-          "group block rounded-lg border border-border bg-card p-6 relative",
+          "group h-full flex flex-col rounded-lg border border-border bg-card p-6 relative",
           "shadow-sm hover:shadow-md transition-shadow",
           "dark:shadow-none"
         )}
@@ -48,11 +48,11 @@ const ProjectCard = ({ project, role }: ProjectCardProps) => {
           )}
         </div>
 
-        <div className="mt-4 space-y-2">
-          <h3 className="text-lg font-semibold text-foreground group-hover:text-primary transition-colors">
+        <div className="mt-4 flex-1 flex flex-col">
+          <h3 className="text-lg font-semibold text-foreground group-hover:text-primary transition-colors truncate">
             {project.name}
           </h3>
-          <p className="text-sm text-muted-foreground line-clamp-2">
+          <p className="text-sm text-muted-foreground line-clamp-2 min-h-[2.5rem] mt-2">
             {project.description || "No description"}
           </p>
         </div>

@@ -1,5 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   Select,
   SelectContent,
@@ -9,10 +10,10 @@ import {
 } from "@/components/ui/select";
 import { useIssuePriorities } from "@/hooks/useIssuePriorities";
 import { useIssueStatuses } from "@/hooks/useIssueStatuses";
-import { useProjectMembers } from "@/hooks/useProjectMembers";
 import { useProjectTags } from "@/hooks/useProjectTags";
 import type { IssueFilters } from "@/types/issue";
-import { Search, X } from "lucide-react";
+import type { UserListItem } from "@/types/project";
+import { Check, ChevronDown, Search, Tag, X } from "lucide-react";
 
 const ALL = "__all__";
 interface IssueFilterBarProps {
@@ -21,6 +22,8 @@ interface IssueFilterBarProps {
   search: string;
   onFiltersChange: (f: Omit<IssueFilters, "search" | "limit" | "offset">) => void;
   onSearchChange: (s: string) => void;
+  projectMembers?: Array<{ user_id: string; [key: string]: unknown }>;
+  userMap?: Map<string, UserListItem>;
 }
 
 const IssueFilterBar = ({
@@ -29,17 +32,18 @@ const IssueFilterBar = ({
   search,
   onFiltersChange,
   onSearchChange,
+  projectMembers,
+  userMap,
 }: IssueFilterBarProps) => {
   const { data: statuses } = useIssueStatuses();
   const { data: priorities } = useIssuePriorities();
-  const { data: members } = useProjectMembers(projectId);
   const { data: tags } = useProjectTags(projectId);
 
   const hasActiveFilters =
     filters.status_id ||
     filters.priority_id ||
     filters.assignee_id ||
-    filters.tag_ids?.length ||
+    (filters.tag_ids && filters.tag_ids.length > 0) ||
     search;
 
   const clearAll = () => {
@@ -110,42 +114,72 @@ const IssueFilterBar = ({
         </SelectTrigger>
         <SelectContent>
           <SelectItem value={ALL}>All assignees</SelectItem>
-          {members?.map((m) => (
-            <SelectItem key={m.id} value={m.id}>
-              {m.display_name ?? m.username}
-            </SelectItem>
-          ))}
+          {projectMembers?.map((member) => {
+            const user = userMap?.get(member.user_id);
+            const displayName = user?.display_name || user?.username || member.user_id.slice(0, 8);
+            return (
+              <SelectItem key={member.user_id} value={member.user_id}>
+                {displayName}
+              </SelectItem>
+            );
+          })}
         </SelectContent>
       </Select>
 
       {/* Tags (multi-select) */}
       {tags && tags.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5">
-          {tags.map((tag) => {
-            const isActive = filters.tag_ids?.includes(tag.id);
-            return (
-              <button
-                key={tag.id}
-                type="button"
-                onClick={() => {
-                  const current = filters.tag_ids ?? [];
-                  const next = isActive
-                    ? current.filter((id) => id !== tag.id)
-                    : [...current, tag.id];
-                  onFiltersChange({ ...filters, tag_ids: next.length ? next : undefined });
-                }}
-                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs border transition-colors ${
-                  isActive
-                    ? "bg-primary text-primary-foreground border-primary"
-                    : "bg-muted/50 text-muted-foreground border-border hover:bg-muted"
-                }`}
-              >
-                <span className="size-2 rounded-full" style={{ backgroundColor: tag.color }} />
-                {tag.name}
-              </button>
-            );
-          })}
-        </div>
+        <Popover>
+          <PopoverTrigger asChild>
+            <Button variant="outline" size="sm" className="h-9 gap-1.5 text-sm">
+              <Tag className="size-3.5" />
+              {filters.tag_ids && filters.tag_ids.length > 0
+                ? `${filters.tag_ids.length} tag${filters.tag_ids.length > 1 ? "s" : ""}`
+                : "Tags"}
+              <ChevronDown className="size-3 opacity-50" />
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent className="w-52 p-2" align="start">
+            <div className="space-y-1">
+              {tags.map((tag) => (
+                <button
+                  key={tag.id}
+                  type="button"
+                  onClick={() => {
+                    const currentTagIds = filters.tag_ids || [];
+                    const newTagIds = currentTagIds.includes(tag.id)
+                      ? currentTagIds.filter((id) => id !== tag.id)
+                      : [...currentTagIds, tag.id];
+                    onFiltersChange({
+                      ...filters,
+                      tag_ids: newTagIds.length > 0 ? newTagIds : undefined,
+                    });
+                  }}
+                  className="flex items-center gap-2 w-full px-2 py-1.5 rounded text-sm hover:bg-muted text-left"
+                >
+                  <span
+                    className="size-2.5 rounded-full shrink-0"
+                    style={{ backgroundColor: tag.color }}
+                  />
+                  <span className="flex-1">{tag.name}</span>
+                  {filters.tag_ids?.includes(tag.id) && (
+                    <Check className="size-3.5 text-amber-500" />
+                  )}
+                </button>
+              ))}
+            </div>
+            {filters.tag_ids && filters.tag_ids.length > 0 && (
+              <div className="border-t mt-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => onFiltersChange({ ...filters, tag_ids: undefined })}
+                  className="text-xs text-muted-foreground hover:text-foreground w-full text-left px-2"
+                >
+                  Clear tags
+                </button>
+              </div>
+            )}
+          </PopoverContent>
+        </Popover>
       )}
       {/* Clear */}
       {hasActiveFilters && (

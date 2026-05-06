@@ -22,7 +22,7 @@ import MDEditor from "@uiw/react-md-editor";
 import { format } from "date-fns";
 import { Calendar as CalendarIcon, Check, ChevronDown } from "lucide-react";
 import { useTheme } from "next-themes";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Controller, useFieldArray, useForm } from "react-hook-form";
 import { z } from "zod";
 
@@ -96,11 +96,15 @@ const IssueForm = ({
   const form = useForm<IssueFormData>({
     resolver: zodResolver(issueFormSchema),
     defaultValues: {
-      due_date: undefined,
-      assignee_id: undefined,
-      existing_tag_ids: [],
-      new_tags: [],
-      ...defaultValues,
+      title: defaultValues?.title ?? "",
+      description: defaultValues?.description ?? "",
+      status_id: defaultValues?.status_id ?? "",
+      priority_id: defaultValues?.priority_id ?? "",
+      assignee_id: defaultValues?.assignee_id ?? undefined,
+      existing_tag_ids: defaultValues?.existing_tag_ids ?? [],
+      new_tags: defaultValues?.new_tags ?? [],
+      story_points: defaultValues?.story_points ?? undefined,
+      due_date: defaultValues?.due_date ?? undefined,
     },
   });
 
@@ -114,26 +118,23 @@ const IssueForm = ({
     formState: { errors },
   } = form;
 
-  const hasReset = useRef(false);
-
   useEffect(() => {
-    if (
-      mode === "edit" &&
-      defaultValues &&
-      statuses.length > 0 &&
-      priorities.length > 0 &&
-      !hasReset.current
-    ) {
-      form.reset({
-        due_date: undefined,
-        assignee_id: undefined,
-        existing_tag_ids: [],
-        new_tags: [],
-        ...defaultValues,
-      });
-      hasReset.current = true;
+    if (statuses.length === 0 || priorities.length === 0) return;
+    if (!defaultValues?.status_id && !defaultValues?.priority_id) return;
+
+    if (defaultValues?.status_id) {
+      form.setValue("status_id", defaultValues.status_id, { shouldDirty: false });
     }
-  }, [mode, defaultValues, statuses.length, priorities.length, form.reset]);
+    if (defaultValues?.priority_id) {
+      form.setValue("priority_id", defaultValues.priority_id, { shouldDirty: false });
+    }
+  }, [
+    statuses.length,
+    priorities.length,
+    defaultValues?.status_id,
+    defaultValues?.priority_id,
+    form.setValue,
+  ]);
 
   const {
     fields: newTagsFields,
@@ -247,7 +248,7 @@ const IssueForm = ({
               name="status_id"
               control={control}
               render={({ field }) => (
-                <Select onValueChange={field.onChange} value={field.value ?? ""}>
+                <Select value={field.value ?? ""} onValueChange={field.onChange}>
                   <SelectTrigger>
                     <SelectValue placeholder={statusesLoading ? "Loading..." : "Select status"} />
                   </SelectTrigger>
@@ -275,7 +276,7 @@ const IssueForm = ({
               name="priority_id"
               control={control}
               render={({ field }) => (
-                <Select onValueChange={field.onChange} value={field.value ?? ""}>
+                <Select value={field.value ?? ""} onValueChange={field.onChange}>
                   <SelectTrigger>
                     <SelectValue
                       placeholder={prioritiesLoading ? "Loading..." : "Select priority"}

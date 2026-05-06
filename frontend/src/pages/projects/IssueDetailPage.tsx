@@ -13,6 +13,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { PageLoader } from "@/components/ui/page-loader";
 import { Separator } from "@/components/ui/separator";
 import { useAllUsers } from "@/hooks/useAllUsers";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
@@ -161,11 +162,7 @@ const IssueDetailPage = () => {
   };
 
   if (isLoading) {
-    return (
-      <PageWrapper className="flex items-center justify-center min-h-[400px]">
-        <Loader2 className="size-8 animate-spin text-muted-foreground" />
-      </PageWrapper>
-    );
+    return <PageLoader messages={["Loading issue...", "Fetching details...", "Almost ready..."]} />;
   }
 
   if (isError || !issue) {
@@ -193,7 +190,7 @@ const IssueDetailPage = () => {
         className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground transition-colors duration-150"
       >
         <ArrowLeft className="size-4 mr-1" />
-        Back to project
+        Back to issues
       </Link>
 
       {/* Header Row */}

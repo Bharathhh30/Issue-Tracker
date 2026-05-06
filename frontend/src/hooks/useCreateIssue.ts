@@ -14,7 +14,8 @@ export const useCreateIssue = ({ onSuccess }: UseCreateIssueOptions = {}) => {
   return useMutation({
     mutationFn: (payload: CreateIssuePayload) => issueService.create(payload),
     onSuccess: (issue) => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.issues.list(issue.project_id) });
+      queryClient.invalidateQueries({ queryKey: ["issues", "list", issue.project_id] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.projects.detail(issue.project_id) });
       onSuccess?.(issue);
       toast.success("Issue created");
     },

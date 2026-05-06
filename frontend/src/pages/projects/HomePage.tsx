@@ -7,6 +7,7 @@ import CreateProjectDialog from "@/components/projects/CreateProjectDialog";
 import EmptyProjectsState from "@/components/projects/EmptyProjectsState";
 import ProjectCard from "@/components/projects/ProjectCard";
 import { Button } from "@/components/ui/button";
+import { PageLoader } from "@/components/ui/page-loader";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useMyProjects } from "@/hooks/useMyProjects";
 import type { Project, ProjectSummary } from "@/types/project";
@@ -42,9 +43,9 @@ const HomePage = () => {
     }
 
     return (
-      <StaggerList className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+      <StaggerList className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 auto-rows-fr">
         {projects.map((project) => (
-          <StaggerItem key={project.id}>
+          <StaggerItem key={project.id} className="h-full">
             <ProjectCard project={project} role={role} />
           </StaggerItem>
         ))}
@@ -55,7 +56,7 @@ const HomePage = () => {
   const renderContent = () => {
     // Loading state
     if (isLoading) {
-      return null; // Simple loading state
+      return <PageLoader />;
     }
 
     // Error state - only show if there's an actual error
