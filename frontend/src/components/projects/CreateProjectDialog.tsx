@@ -15,6 +15,7 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { MultiStepLoader } from "@/components/ui/multi-step-loader";
 import { Textarea } from "@/components/ui/textarea";
 import { useCreateProject } from "@/hooks/useCreateProject";
 import { scaleIn } from "@/lib/motion";
@@ -22,7 +23,7 @@ import type { Project } from "@/types/project";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { AnimatePresence, motion } from "framer-motion";
 import { Loader2 } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
@@ -54,10 +55,27 @@ const CreateProjectDialog = ({
   onOpenChange,
   onProjectCreated,
 }: CreateProjectDialogProps) => {
+  const [creating, setCreating] = useState(false);
+
+  const loadingStates = [
+    { text: "Setting up project name..." },
+    { text: "Configuring description..." },
+    { text: "Generating issue key prefix..." },
+    { text: "Creating your project..." },
+    { text: "Project ready!" },
+  ];
+
   const createProject = useCreateProject({
     onSuccess: (project) => {
-      onProjectCreated?.(project);
-      onOpenChange(false);
+      // Wait for all loading steps to complete before closing
+      setTimeout(
+        () => {
+          setCreating(false);
+          onProjectCreated?.(project);
+          onOpenChange(false);
+        },
+        loadingStates.length * 900 - 500
+      );
     },
   });
 
@@ -74,6 +92,7 @@ const CreateProjectDialog = ({
   useEffect(() => {
     if (!open) {
       form.reset();
+      setCreating(false);
     }
   }, [open, form]);
 
@@ -84,6 +103,7 @@ const CreateProjectDialog = ({
 
   const onSubmit = async (data: CreateProjectForm) => {
     try {
+      setCreating(true);
       await createProject.mutateAsync({
         name: data.name.trim(),
         description: data.description?.trim() || undefined,
@@ -92,6 +112,7 @@ const CreateProjectDialog = ({
       // Success is handled by the mutation's onSuccess callback
     } catch (_error) {
       // Error handling is managed by the mutation
+      setCreating(false);
     }
   };
 
@@ -198,18 +219,20 @@ const CreateProjectDialog = ({
                       type="button"
                       variant="outline"
                       onClick={() => onOpenChange(false)}
-                      disabled={createProject.isPending}
+                      disabled={createProject.isPending || creating}
                       className="border-zinc-200 dark:border-zinc-700"
                     >
                       Cancel
                     </Button>
                     <Button
                       type="submit"
-                      disabled={createProject.isPending}
+                      disabled={createProject.isPending || creating}
                       className="bg-amber-600 hover:bg-amber-700 active:bg-amber-800 text-white shadow-sm hover:shadow-md transition-all duration-150"
                     >
-                      {createProject.isPending && <Loader2 className="size-4 mr-2 animate-spin" />}
-                      {createProject.isPending ? "Creating..." : "Create Project"}
+                      {(createProject.isPending || creating) && (
+                        <Loader2 className="size-4 mr-2 animate-spin" />
+                      )}
+                      {createProject.isPending || creating ? "Creating..." : "Create Project"}
                     </Button>
                   </div>
                 </form>
@@ -218,6 +241,14 @@ const CreateProjectDialog = ({
           </DialogContent>
         )}
       </AnimatePresence>
+
+      {/* MultiStepLoader - renders as fullscreen overlay */}
+      <MultiStepLoader
+        loadingStates={loadingStates}
+        loading={creating}
+        duration={900}
+        loop={false}
+      />
     </Dialog>
   );
 };

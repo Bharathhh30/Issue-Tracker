@@ -13,12 +13,18 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { PageLoader } from "@/components/ui/page-loader";
 import { Separator } from "@/components/ui/separator";
+import { useAllUsers } from "@/hooks/useAllUsers";
+import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { useDeleteIssue } from "@/hooks/useDeleteIssue";
 import { useIssue } from "@/hooks/useIssue";
+import { useProject } from "@/hooks/useProject";
+import { useProjectMembers } from "@/hooks/useProjectMembers";
 import { useUpdateIssue } from "@/hooks/useUpdateIssue";
 import { queryKeys } from "@/lib/queryKeys";
 import { issueService } from "@/services/issue.service";
+import type { UserListItem } from "@/types/project";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import MDEditor from "@uiw/react-md-editor";
 import { format, parseISO } from "date-fns";
@@ -32,7 +38,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { useTheme } from "next-themes";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 
@@ -49,7 +55,25 @@ const IssueDetailPage = () => {
   const queryClient = useQueryClient();
 
   const { data: issue, isLoading, isError, error } = useIssue(issueId ?? "");
+  const { data: project } = useProject(projectId ?? "");
+  const { data: members } = useProjectMembers(projectId ?? "");
+  const { data: currentUser } = useCurrentUser();
+  const { data: allUsers = [] } = useAllUsers();
   const [liveDescription, setLiveDescription] = useState(issue?.description ?? "");
+
+  // Create user lookup map
+  const userMap = useMemo(() => {
+    const map = new Map<string, UserListItem>();
+    for (const u of allUsers) map.set(u.id, u);
+    return map;
+  }, [allUsers]);
+
+  // Derive current user permissions
+  const currentMember = members?.find((m) => m.user_id === currentUser?.id);
+  const canWriteIssues =
+    project?.owner_id === currentUser?.id || (currentMember?.role.can_write_issues ?? false);
+  const canDeleteIssues =
+    project?.owner_id === currentUser?.id || (currentMember?.role.can_delete_issues ?? false);
 
   useEffect(() => {
     setLiveDescription(issue?.description ?? "");
@@ -77,6 +101,21 @@ const IssueDetailPage = () => {
       navigate(`/projects/${projectId}`);
     },
   });
+
+  const editDefaultValues = useMemo(() => {
+    if (!issue) return undefined;
+    return {
+      title: issue.title,
+      description: issue.description ?? "",
+      status_id: issue.status.id,
+      priority_id: issue.priority.id,
+      assignee_id: issue.assignee_id ?? undefined,
+      story_points: issue.story_points ?? undefined,
+      due_date: issue.due_date ? parseISO(issue.due_date) : undefined,
+      existing_tag_ids: issue.tags?.map((t) => t.id) ?? [],
+      new_tags: [] as { name: string; color: string }[],
+    };
+  }, [issue]);
 
   const handleCheckboxToggle = (index: number) => {
     const regex = /- \[(x| )\]/gi;
@@ -123,11 +162,7 @@ const IssueDetailPage = () => {
   };
 
   if (isLoading) {
-    return (
-      <PageWrapper className="flex items-center justify-center min-h-[400px]">
-        <Loader2 className="size-8 animate-spin text-muted-foreground" />
-      </PageWrapper>
-    );
+    return <PageLoader messages={["Loading issue...", "Fetching details...", "Almost ready..."]} />;
   }
 
   if (isError || !issue) {
@@ -155,7 +190,7 @@ const IssueDetailPage = () => {
         className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground transition-colors duration-150"
       >
         <ArrowLeft className="size-4 mr-1" />
-        Back to project
+        Back to issues
       </Link>
 
       {/* Header Row */}
@@ -190,22 +225,26 @@ const IssueDetailPage = () => {
 
           {!isEditing && (
             <>
-              <Button
-                onClick={() => setIsEditing(true)}
-                variant="outline"
-                className="border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-800 shadow-sm hover:shadow transition-all duration-150 dark:border-zinc-700 dark:bg-zinc-800 dark:hover:bg-zinc-750 dark:text-zinc-200"
-              >
-                <Edit className="size-4 mr-2" />
-                Edit
-              </Button>
-              <Button
-                onClick={() => setShowDeleteDialog(true)}
-                variant="destructive"
-                className="bg-red-600 hover:bg-red-700 text-white transition-all duration-150"
-              >
-                <Trash2 className="size-4 mr-2" />
-                Delete
-              </Button>
+              {canWriteIssues && (
+                <Button
+                  onClick={() => setIsEditing(true)}
+                  variant="outline"
+                  className="border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-800 shadow-sm hover:shadow transition-all duration-150 dark:border-zinc-700 dark:bg-zinc-800 dark:hover:bg-zinc-750 dark:text-zinc-200"
+                >
+                  <Edit className="size-4 mr-2" />
+                  Edit
+                </Button>
+              )}
+              {canDeleteIssues && (
+                <Button
+                  onClick={() => setShowDeleteDialog(true)}
+                  variant="destructive"
+                  className="bg-red-600 hover:bg-red-700 text-white transition-all duration-150"
+                >
+                  <Trash2 className="size-4 mr-2" />
+                  Delete
+                </Button>
+              )}
             </>
           )}
         </div>
@@ -214,19 +253,10 @@ const IssueDetailPage = () => {
       {/* Layout */}
       {isEditing ? (
         <IssueForm
+          key={issue.id}
           mode="edit"
           projectId={projectId ?? ""}
-          defaultValues={{
-            title: issue.title,
-            description: issue.description ?? "",
-            status_id: issue.status.id,
-            priority_id: issue.priority.id,
-            assignee_id: issue.assignee_id ?? undefined,
-            story_points: issue.story_points ?? undefined,
-            due_date: issue.due_date ? parseISO(issue.due_date) : undefined,
-            existing_tag_ids: issue.tags?.map((t) => t.id) ?? [],
-            new_tags: [],
-          }}
+          defaultValues={editDefaultValues}
           onSubmit={handleFormSubmit}
           isPending={updateIssue.isPending}
           onCancel={() => setIsEditing(false)}
@@ -314,8 +344,10 @@ const IssueDetailPage = () => {
                 {/* Reporter */}
                 <div className="flex items-center justify-between py-2">
                   <span className="text-xs text-muted-foreground">Reporter</span>
-                  <span className="text-sm font-mono text-muted-foreground">
-                    {issue.reporter_id.slice(0, 8)}…
+                  <span className="text-sm">
+                    {userMap.get(issue.reporter_id)?.display_name ||
+                      userMap.get(issue.reporter_id)?.username ||
+                      `${issue.reporter_id.slice(0, 8)}…`}
                   </span>
                 </div>
 
@@ -326,12 +358,35 @@ const IssueDetailPage = () => {
                   <span className="text-xs text-muted-foreground">Assignee</span>
                   <span className="text-sm">
                     {issue.assignee_id ? (
+                      userMap.get(issue.assignee_id)?.display_name ||
+                      userMap.get(issue.assignee_id)?.username ||
                       `${issue.assignee_id.slice(0, 8)}…`
                     ) : (
                       <span className="text-muted-foreground italic">Unassigned</span>
                     )}
                   </span>
                 </div>
+
+                {/* Tags */}
+                {issue.tags && issue.tags.length > 0 && (
+                  <>
+                    <Separator />
+                    <div className="py-2">
+                      <span className="text-xs text-muted-foreground block mb-2">Tags</span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {issue.tags.map((tag) => (
+                          <span
+                            key={tag.id}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium text-white"
+                            style={{ backgroundColor: tag.color }}
+                          >
+                            {tag.name}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  </>
+                )}
 
                 <Separator />
 

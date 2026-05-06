@@ -12,7 +12,8 @@ export const useDeleteProject = (options?: UseDeleteProjectOptions) => {
   return useMutation<void, Error, string>({
     mutationFn: (projectId) => projectService.remove(projectId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.projects.list() });
+      queryClient.invalidateQueries({ queryKey: queryKeys.projects.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.projects.myProjects() });
       options?.onSuccess?.();
     },
   });

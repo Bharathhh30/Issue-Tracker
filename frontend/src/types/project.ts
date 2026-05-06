@@ -51,18 +51,45 @@ export interface UserProjectsResponse {
 
 export interface ProjectRole {
   id: string;
-  name: string;
+  code: string;
+  label: string;
+  project_id: string | null;
+  can_write_issues: boolean;
+  can_delete_issues: boolean;
 }
 
 export interface ProjectMember {
+  id: string; // membership record id
+  user_id: string;
+  role: ProjectRole;
+  joined_at: string;
+}
+
+export interface UserListItem {
   id: string;
   username: string;
   display_name: string | null;
-  avatar_url?: string | null;
+}
+
+export interface CreateRolePayload {
+  code: string;
+  label: string;
+  can_write_issues: boolean;
+  can_delete_issues: boolean;
 }
 
 export interface AddMemberPayload {
   user_id: string;
+  role_id: string;
+}
+
+export interface UpdateRolePayload {
+  label?: string;
+  can_write_issues?: boolean;
+  can_delete_issues?: boolean;
+}
+
+export interface UpdateMemberRolePayload {
   role_id: string;
 }
 

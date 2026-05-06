@@ -13,7 +13,8 @@ export const useUpdateProject = (projectId: string, options?: UseUpdateProjectOp
   return useMutation<Project, Error, UpdateProjectPayload>({
     mutationFn: (payload) => projectService.update(projectId, payload),
     onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.projects.list() });
+      queryClient.invalidateQueries({ queryKey: queryKeys.projects.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.projects.myProjects() });
       queryClient.invalidateQueries({ queryKey: queryKeys.projects.detail(projectId) });
       options?.onSuccess?.(data);
     },

@@ -1,4 +1,8 @@
 import AppLayout from "@/components/layout/AppLayout";
+import FullPageLayout from "@/components/layout/FullPageLayout";
+import DashboardPage from "@/pages/DashboardPage";
+import IssuesPage from "@/pages/IssuesPage";
+import SettingsPage from "@/pages/SettingsPage";
 import ForgotPasswordPage from "@/pages/auth/ForgotPasswordPage";
 import LoginPage from "@/pages/auth/LoginPage";
 import MfaChallengePage from "@/pages/auth/MfaChallengePage";
@@ -23,11 +27,17 @@ export const router = createBrowserRouter([
         element: <AppLayout />,
         children: [
           { index: true, element: <HomePage /> },
+          { path: "dashboard", element: <DashboardPage /> },
+          { path: "issues", element: <IssuesPage /> },
+          { path: "settings", element: <SettingsPage /> },
           { path: "projects/:projectId", element: <ProjectDetailPage /> },
           { path: "projects/:projectId/issues/:issueId", element: <IssueDetailPage /> },
-          { path: "profile", element: <ProfilePage /> },
           { path: "settings/security", element: <SecuritySettingsPage /> },
         ],
+      },
+      {
+        element: <FullPageLayout />,
+        children: [{ path: "profile", element: <ProfilePage /> }],
       },
     ],
   },

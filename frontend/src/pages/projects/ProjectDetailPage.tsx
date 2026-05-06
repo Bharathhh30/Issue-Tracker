@@ -13,23 +13,46 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { PageLoader } from "@/components/ui/page-loader";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useAddMember } from "@/hooks/useAddMember";
+import { useAllUsers } from "@/hooks/useAllUsers";
+import { useCreateRole } from "@/hooks/useCreateRole";
+import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { useDeleteProject } from "@/hooks/useDeleteProject";
 import { useIssues } from "@/hooks/useIssues";
 import { useProject } from "@/hooks/useProject";
+import { useProjectMembers } from "@/hooks/useProjectMembers";
+import { useProjectRoles } from "@/hooks/useProjectRoles";
+import { useUpdateMemberRole } from "@/hooks/useUpdateMemberRole";
+import { useUpdateRole } from "@/hooks/useUpdateRole";
 import { useUser } from "@/hooks/useUser";
+import type { ProjectRole, UserListItem } from "@/types/project";
 import {
   AlertCircle,
   ArrowLeft,
+  ChevronDown,
+  ChevronUp,
   CircleDot,
   Edit,
   Loader2,
+  Pencil,
   Plus,
   Settings,
   Trash2,
   Users,
+  X,
 } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 
@@ -56,12 +79,64 @@ const ProjectDetailPage = () => {
     ...filters,
     ...(debouncedSearch ? { search: debouncedSearch } : {}),
   });
-  const allIssues = issuesResponse?.data ?? [];
-  const issues = filters.tag_ids?.length
-    ? allIssues.filter((issue) =>
-        filters.tag_ids?.some((tagId) => issue.tags.some((t) => t.id === tagId))
-      )
-    : allIssues;
+  const issues = issuesResponse?.data ?? [];
+
+  // Members tab state
+  const [showRoleForm, setShowRoleForm] = useState(false);
+  const [roleLabel, setRoleLabel] = useState("");
+  const [canWriteIssuesRole, setCanWriteIssuesRole] = useState(false);
+  const [canDeleteIssues, setCanDeleteIssues] = useState(false);
+  const [selectedUserId, setSelectedUserId] = useState("");
+  const [selectedRoleId, setSelectedRoleId] = useState("");
+  const [userSearch, setUserSearch] = useState("");
+
+  // Role editing state
+  const [editingRoleId, setEditingRoleId] = useState<string | null>(null);
+  const [editRoleLabel, setEditRoleLabel] = useState("");
+  const [editCanWrite, setEditCanWrite] = useState(false);
+  const [editCanDelete, setEditCanDelete] = useState(false);
+
+  // Members tab hooks
+  const { data: currentUser } = useCurrentUser();
+  const { data: projectRoles } = useProjectRoles(projectId || "");
+  const { data: projectMembers } = useProjectMembers(projectId || "");
+  const { data: allUsers } = useAllUsers();
+  const createRole = useCreateRole(projectId || "");
+  const addMember = useAddMember(projectId || "");
+  const updateRoleMutation = useUpdateRole(projectId || "");
+  const updateMemberRoleMutation = useUpdateMemberRole(projectId || "");
+
+  // Check if current user is PM
+  const isProjectManager = project && currentUser && project.owner_id === currentUser.id;
+
+  // Find current user's member record
+  const currentMember = projectMembers?.find((member) => member.user_id === currentUser?.id);
+
+  // Check if current user can write issues
+  const canWriteIssues =
+    project?.owner_id === currentUser?.id || (currentMember?.role.can_write_issues ?? false);
+
+  // Create user lookup map
+  const userMap = useMemo(() => {
+    const map = new Map<string, UserListItem>();
+    if (allUsers) {
+      for (const u of allUsers) {
+        map.set(u.id, u);
+      }
+    }
+    return map;
+  }, [allUsers]);
+
+  // Filter users for search
+  const filteredUsers =
+    allUsers?.filter(
+      (user) =>
+        (!userSearch ||
+          user.username.toLowerCase().includes(userSearch.toLowerCase()) ||
+          user.display_name?.toLowerCase().includes(userSearch.toLowerCase())) &&
+        !projectMembers?.some((m) => m.user_id === user.id) &&
+        user.id !== currentUser?.id
+    ) ?? [];
 
   const deleteProject = useDeleteProject({
     onSuccess: () => {
@@ -79,6 +154,67 @@ const ProjectDetailPage = () => {
       });
     }
     setDeleteDialogOpen(false);
+  };
+
+  const startEditRole = (role: ProjectRole) => {
+    setEditingRoleId(role.id);
+    setEditRoleLabel(role.label);
+    setEditCanWrite(role.can_write_issues);
+    setEditCanDelete(role.can_delete_issues);
+  };
+
+  const handleCreateRole = () => {
+    if (!roleLabel.trim()) {
+      toast.error("Please fill in role name");
+      return;
+    }
+
+    const derivedCode = roleLabel.trim().toUpperCase().replace(/\s+/g, "_");
+    createRole.mutate(
+      {
+        code: derivedCode,
+        label: roleLabel.trim(),
+        can_write_issues: canWriteIssuesRole,
+        can_delete_issues: canDeleteIssues,
+      },
+      {
+        onSuccess: () => {
+          toast.success("Role created");
+          setRoleLabel("");
+          setCanWriteIssuesRole(false);
+          setCanDeleteIssues(false);
+          setShowRoleForm(false);
+        },
+        onError: () => {
+          toast.error("Failed to create role");
+        },
+      }
+    );
+  };
+
+  const handleAddMember = () => {
+    if (!selectedUserId || !selectedRoleId) {
+      toast.error("Please select both user and role");
+      return;
+    }
+
+    addMember.mutate(
+      {
+        user_id: selectedUserId,
+        role_id: selectedRoleId,
+      },
+      {
+        onSuccess: () => {
+          toast.success("Member added");
+          setSelectedUserId("");
+          setSelectedRoleId("");
+          setUserSearch("");
+        },
+        onError: () => {
+          toast.error("Failed to add member");
+        },
+      }
+    );
   };
 
   if (!projectId) {
@@ -101,14 +237,15 @@ const ProjectDetailPage = () => {
 
   if (isLoading) {
     return (
-      <PageWrapper>
-        <div className="flex items-center justify-center min-h-[60vh]">
-          <div className="text-center space-y-6">
-            <Loader2 className="size-8 animate-spin text-muted-foreground mx-auto" />
-            <p className="text-sm text-muted-foreground">Loading project...</p>
-          </div>
-        </div>
-      </PageWrapper>
+      <PageLoader
+        messages={[
+          "Loading project details...",
+          "Fetching issues...",
+          "Syncing team members...",
+          "Preparing the board...",
+          "Almost ready...",
+        ]}
+      />
     );
   }
 
@@ -146,7 +283,7 @@ const ProjectDetailPage = () => {
             className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
           >
             <ArrowLeft className="size-4" />
-            Projects
+            Back to projects
           </Link>
 
           {/* Project name and actions */}
@@ -228,26 +365,36 @@ const ProjectDetailPage = () => {
               search={search}
               onFiltersChange={setFilters}
               onSearchChange={setSearch}
+              projectMembers={projectMembers}
+              userMap={userMap}
             />
 
             <div className="flex items-center justify-between mb-4 mt-4">
               <p className="text-sm text-muted-foreground">
                 {issues.length} {issues.length === 1 ? "issue" : "issues"}
               </p>
-              <Button
-                size="sm"
-                className="bg-primary text-primary-foreground hover:bg-primary/90"
-                onClick={() => setCreateIssueOpen(true)}
-              >
-                <Plus className="size-4 mr-2" />
-                Create Issue
-              </Button>
+              {canWriteIssues && (
+                <Button
+                  size="sm"
+                  className="bg-primary text-primary-foreground hover:bg-primary/90"
+                  onClick={() => setCreateIssueOpen(true)}
+                >
+                  <Plus className="size-4 mr-2" />
+                  Create Issue
+                </Button>
+              )}
             </div>
 
             {issuesLoading ? (
-              <div className="flex items-center justify-center py-12">
-                <Loader2 className="size-6 animate-spin text-muted-foreground" />
-              </div>
+              <PageLoader
+                messages={[
+                  "Loading project details...",
+                  "Fetching issues...",
+                  "Syncing team members...",
+                  "Preparing the board...",
+                  "Almost ready...",
+                ]}
+              />
             ) : issues.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-16 text-center space-y-3">
                 <CircleDot className="size-10 text-muted-foreground/40" />
@@ -283,20 +430,349 @@ const ProjectDetailPage = () => {
           </TabsContent>
 
           <TabsContent value="members" className="space-y-6">
-            <h2 className="text-lg font-semibold text-foreground">Members</h2>
+            {/* Section 1: Roles Management (PM only) */}
+            {isProjectManager && (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-lg font-semibold text-foreground">Project Roles</h3>
+                  <Button
+                    onClick={() => setShowRoleForm(!showRoleForm)}
+                    variant="outline"
+                    size="sm"
+                    className="flex items-center gap-2"
+                  >
+                    <Plus className="size-4" />
+                    Create Role
+                    {showRoleForm ? (
+                      <ChevronUp className="size-4" />
+                    ) : (
+                      <ChevronDown className="size-4" />
+                    )}
+                  </Button>
+                </div>
 
-            {/* Empty state */}
-            <div className="flex flex-col items-center justify-center py-16 text-center space-y-6">
-              <div className="flex justify-center">
-                <Users className="size-12 text-muted-foreground" />
+                {/* Create Role Form */}
+                {showRoleForm && (
+                  <div className="bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 rounded-xl p-4 shadow-sm dark:shadow-none space-y-4">
+                    <div className="space-y-2">
+                      <Label
+                        htmlFor="role-label"
+                        className="text-sm font-semibold text-gray-900 dark:text-zinc-100"
+                      >
+                        Role Name
+                      </Label>
+                      <Input
+                        id="role-label"
+                        placeholder="Role name (e.g. Developer)"
+                        value={roleLabel}
+                        onChange={(e) => setRoleLabel(e.target.value)}
+                        className="h-10 bg-background dark:bg-zinc-800 dark:text-zinc-100 dark:border-zinc-700 border-border focus-visible:ring-amber-500 focus-visible:border-amber-500"
+                      />
+                    </div>
+
+                    {/* Permissions */}
+                    <div className="space-y-3">
+                      <p className="text-sm font-semibold text-gray-900 dark:text-zinc-100 block">
+                        Permissions
+                      </p>
+                      <div className="space-y-3 pl-1">
+                        <label className="flex items-center gap-3 cursor-pointer text-sm">
+                          <input
+                            type="checkbox"
+                            checked={canWriteIssuesRole}
+                            onChange={(e) => setCanWriteIssuesRole(e.target.checked)}
+                            className="rounded border-border text-amber-600 focus:ring-amber-500"
+                          />
+                          <Pencil className="size-4 text-muted-foreground" />
+                          Can write issues
+                        </label>
+                        <label className="flex items-center gap-3 cursor-pointer text-sm">
+                          <input
+                            type="checkbox"
+                            checked={canDeleteIssues}
+                            onChange={(e) => setCanDeleteIssues(e.target.checked)}
+                            className="rounded border-border text-amber-600 focus:ring-amber-500"
+                          />
+                          <X className="size-4 text-muted-foreground" />
+                          Can delete issues
+                        </label>
+                      </div>
+                    </div>
+
+                    <Button
+                      onClick={handleCreateRole}
+                      disabled={createRole.isPending || !roleLabel.trim()}
+                      className="bg-amber-600 hover:bg-amber-700 text-white"
+                    >
+                      {createRole.isPending ? (
+                        <>
+                          <Loader2 className="size-4 animate-spin mr-2" />
+                          Creating...
+                        </>
+                      ) : (
+                        "Create Role"
+                      )}
+                    </Button>
+                  </div>
+                )}
+
+                {/* Existing Roles */}
+                <div className="space-y-3">
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {projectRoles?.map((role) => (
+                      <div
+                        key={role.id}
+                        className="bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 rounded-xl p-4 shadow-sm dark:shadow-none hover:shadow-md dark:hover:shadow-none transition-shadow"
+                      >
+                        <div className="flex items-center justify-between mb-3">
+                          <h4 className="text-sm font-semibold text-gray-900 dark:text-zinc-100">
+                            {role.label}
+                          </h4>
+                          {isProjectManager && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => startEditRole(role)}
+                              className="h-8 w-8 p-0"
+                            >
+                              <Edit className="size-4" />
+                            </Button>
+                          )}
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          {role.can_write_issues && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-green-50 dark:bg-green-900/30 text-green-700 dark:text-green-400 border border-green-200 dark:border-green-800">
+                              Write
+                            </span>
+                          )}
+                          {role.can_delete_issues && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-800">
+                              Delete
+                            </span>
+                          )}
+                          {!role.can_write_issues && !role.can_delete_issues && (
+                            <span className="text-xs text-zinc-500 dark:text-zinc-500 italic">
+                              No permissions
+                            </span>
+                          )}
+                        </div>
+                        {editingRoleId === role.id && (
+                          <div className="mt-3 pt-3 border-t space-y-3">
+                            <Input
+                              value={editRoleLabel}
+                              onChange={(e) => setEditRoleLabel(e.target.value)}
+                              placeholder="Role name"
+                              className="h-9 text-sm dark:bg-zinc-800 dark:text-zinc-100 dark:border-zinc-700"
+                            />
+                            <div className="flex flex-col gap-2">
+                              <label className="flex items-center gap-2 cursor-pointer text-sm">
+                                <input
+                                  type="checkbox"
+                                  checked={editCanWrite}
+                                  onChange={(e) => setEditCanWrite(e.target.checked)}
+                                  className="rounded border-border text-amber-600 focus:ring-amber-500"
+                                />
+                                <Pencil className="size-3 text-muted-foreground" />
+                                Can write issues
+                              </label>
+                              <label className="flex items-center gap-2 cursor-pointer text-sm">
+                                <input
+                                  type="checkbox"
+                                  checked={editCanDelete}
+                                  onChange={(e) => setEditCanDelete(e.target.checked)}
+                                  className="rounded border-border text-amber-600 focus:ring-amber-500"
+                                />
+                                <X className="size-3 text-muted-foreground" />
+                                Can delete issues
+                              </label>
+                            </div>
+                            <div className="flex gap-2">
+                              <Button
+                                size="sm"
+                                className="h-8 text-xs bg-amber-600 hover:bg-amber-700 text-white"
+                                onClick={() => {
+                                  updateRoleMutation.mutate({
+                                    roleId: role.id,
+                                    payload: {
+                                      label: editRoleLabel,
+                                      can_write_issues: editCanWrite,
+                                      can_delete_issues: editCanDelete,
+                                    },
+                                  });
+                                  setEditingRoleId(null);
+                                }}
+                              >
+                                Save Changes
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="h-8 text-xs"
+                                onClick={() => setEditingRoleId(null)}
+                              >
+                                Cancel
+                              </Button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                  {(!projectRoles || projectRoles.length === 0) && (
+                    <div className="flex flex-col items-center justify-center py-12 text-center space-y-3">
+                      <Users className="size-10 text-muted-foreground/40" />
+                      <p className="text-sm font-medium text-muted-foreground">
+                        No roles created yet
+                      </p>
+                      <p className="text-xs text-muted-foreground/70">
+                        Create your first project role to get started
+                      </p>
+                    </div>
+                  )}
+                </div>
               </div>
-              <div className="space-y-2">
-                <h3 className="text-base font-semibold text-foreground">
-                  Members management coming soon
-                </h3>
-                <p className="text-sm text-muted-foreground max-w-md">
-                  Team collaboration features will be available in a future update.
-                </p>
+            )}
+
+            {/* Section 2: Members Management */}
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-lg font-semibold text-foreground">Members</h3>
+                <span className="text-sm text-muted-foreground">
+                  {projectMembers?.length || 0} member{projectMembers?.length === 1 ? "" : "s"}
+                </span>
+              </div>
+
+              {/* Add Member Form (PM only) */}
+              {isProjectManager && (
+                <div className="bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 rounded-xl p-4 shadow-sm dark:shadow-none space-y-4">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-2">
+                      <Label className="text-sm font-semibold text-gray-900 dark:text-zinc-100">
+                        User
+                      </Label>
+                      <Select value={selectedUserId} onValueChange={setSelectedUserId}>
+                        <SelectTrigger className="h-10 bg-background dark:bg-zinc-800 dark:text-zinc-100 dark:border-zinc-700 border-border focus:ring-amber-500 focus:border-amber-500">
+                          <SelectValue placeholder="Select user" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {filteredUsers.map((user) => (
+                            <SelectItem key={user.id} value={user.id}>
+                              {user.display_name || user.username}
+                            </SelectItem>
+                          ))}
+                          {filteredUsers.length === 0 && (
+                            <div className="py-2 px-3 text-sm text-muted-foreground">
+                              No users found
+                            </div>
+                          )}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-2">
+                      <Label className="text-sm font-semibold text-gray-900 dark:text-zinc-100">
+                        Role
+                      </Label>
+                      <Select value={selectedRoleId} onValueChange={setSelectedRoleId}>
+                        <SelectTrigger className="h-10 bg-background dark:bg-zinc-800 dark:text-zinc-100 dark:border-zinc-700 border-border focus:ring-amber-500 focus:border-amber-500">
+                          <SelectValue placeholder="Select role" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {projectRoles?.map((role) => (
+                            <SelectItem key={role.id} value={role.id}>
+                              {role.label}
+                            </SelectItem>
+                          ))}
+                          {(!projectRoles || projectRoles.length === 0) && (
+                            <div className="py-2 px-3 text-sm text-muted-foreground">
+                              No roles available
+                            </div>
+                          )}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                  <Button
+                    onClick={handleAddMember}
+                    disabled={addMember.isPending || !selectedUserId || !selectedRoleId}
+                    className="bg-amber-600 hover:bg-amber-700 text-white"
+                  >
+                    {addMember.isPending ? (
+                      <>
+                        <Loader2 className="size-4 animate-spin mr-2" />
+                        Adding...
+                      </>
+                    ) : (
+                      <>
+                        <Plus className="size-4 mr-2" />
+                        Add Member
+                      </>
+                    )}
+                  </Button>
+                </div>
+              )}
+
+              {/* Members List */}
+              <div className="space-y-3">
+                {projectMembers?.map((member) => {
+                  const user = userMap.get(member.user_id);
+                  const displayName =
+                    user?.display_name || user?.username || `${member.user_id.slice(0, 8)}…`;
+                  const initial = displayName.charAt(0).toUpperCase();
+                  return (
+                    <div
+                      key={member.id}
+                      className="bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 rounded-xl p-4 shadow-sm dark:shadow-none hover:shadow-md dark:hover:shadow-none transition-shadow flex items-center justify-between"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="w-8 h-8 rounded-full bg-amber-500 flex items-center justify-center text-white font-bold text-sm shrink-0">
+                          {initial}
+                        </div>
+                        <div>
+                          <p className="text-sm font-medium">{displayName}</p>
+                          <p className="text-xs text-muted-foreground">{user?.username}</p>
+                        </div>
+                      </div>
+                      <div className="flex flex-col gap-1 items-end">
+                        <span className="text-xs px-2 py-0.5 rounded-full bg-muted font-mono">
+                          {member.role.label}
+                        </span>
+                        {isProjectManager && member.user_id !== currentUser?.id && (
+                          <Select
+                            value={member.role.id}
+                            onValueChange={(newRoleId) =>
+                              updateMemberRoleMutation.mutate({
+                                memberId: member.user_id,
+                                payload: { role_id: newRoleId },
+                              })
+                            }
+                          >
+                            <SelectTrigger className="h-7 text-xs w-36 mt-1">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {projectRoles?.map((role) => (
+                                <SelectItem key={role.id} value={role.id} className="text-xs">
+                                  {role.label}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+                {(!projectMembers || projectMembers.length === 0) && (
+                  <div className="flex flex-col items-center justify-center py-12 text-center space-y-3">
+                    <Users className="size-10 text-muted-foreground/40" />
+                    <p className="text-sm font-medium text-muted-foreground">No members yet</p>
+                    <p className="text-xs text-muted-foreground/70">
+                      {isProjectManager
+                        ? "Add team members to get started"
+                        : "This project has no members"}
+                    </p>
+                  </div>
+                )}
               </div>
             </div>
           </TabsContent>

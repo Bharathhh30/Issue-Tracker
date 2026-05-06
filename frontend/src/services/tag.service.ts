@@ -1,9 +1,15 @@
+import { apiClient } from "@/lib/api-client";
 import type { Tag } from "@/types/issue";
 
-// Tags are created by issue creators. Existing tags are loaded from the backend
-// once GET /api/v1/projects/{projectId}/tags is implemented.
 export const tagService = {
-  async listByProject(_projectId: string): Promise<Tag[]> {
-    return [];
+  async listByProject(projectId: string): Promise<Tag[]> {
+    const { data } = await apiClient.get<{
+      data: { id: string; name: string; color_hex: string }[];
+    }>(`/api/v1/projects/${projectId}/tags`);
+    return data.data.map((t) => ({
+      id: t.id,
+      name: t.name,
+      color: t.color_hex,
+    }));
   },
 };

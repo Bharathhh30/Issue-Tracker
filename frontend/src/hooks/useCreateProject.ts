@@ -14,6 +14,7 @@ export const useCreateProject = (options?: UseCreateProjectOptions) => {
     mutationFn: projectService.create,
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.projects.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.projects.myProjects() });
       options?.onSuccess?.(data);
     },
   });
