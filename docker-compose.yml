@@ -60,6 +60,23 @@ services:
       redis:
         condition: service_healthy
 
+  # --- Seeder — runs once after services start, then exits ---
+  seeder:
+    build:
+      context: .
+      dockerfile: scripts/seed_data/Dockerfile
+    container_name: seeder
+    environment:
+      # Override localhost URLs with Docker service names
+      - AUTH_DATABASE_URL=postgresql+asyncpg://postgres:postgres@auth_db:5432/auth_db
+      - PROJECT_DATABASE_URL=postgresql+asyncpg://postgres:postgres@project_db:5432/project_db
+    depends_on:
+      auth-service:
+        condition: service_started
+      project-service:
+        condition: service_started
+    restart: "no"
+
   # --- Infrastructure (mirrors docker-compose.infra.yml for full-stack) ---
   auth_db:
     image: postgres:16-alpine
