@@ -1,3 +1,4 @@
+import CommentSection from "@/components/comments/CommentSection";
 import IssueForm, { type IssueFormData } from "@/components/issues/IssueForm";
 import PageWrapper from "@/components/motion/PageWrapper";
 import {
@@ -311,6 +312,10 @@ const IssueDetailPage = () => {
                 </div>
               </div>
             </div>
+
+            {/* ── Comments ───────────────────────────────────────── */}
+            <Separator className="my-2" />
+            <CommentSection issueId={issueId ?? ""} />
           </div>
 
           {/* Sidebar - Metadata */}
