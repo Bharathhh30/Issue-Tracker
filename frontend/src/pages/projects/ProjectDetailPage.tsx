@@ -35,7 +35,6 @@ import { useProjectMembers } from "@/hooks/useProjectMembers";
 import { useProjectRoles } from "@/hooks/useProjectRoles";
 import { useUpdateMemberRole } from "@/hooks/useUpdateMemberRole";
 import { useUpdateRole } from "@/hooks/useUpdateRole";
-import { useUser } from "@/hooks/useUser";
 import type { ProjectRole, UserListItem } from "@/types/project";
 import {
   AlertCircle,
@@ -68,7 +67,6 @@ const ProjectDetailPage = () => {
   const { projectId } = useParams<ProjectDetailPageParams>();
   const navigate = useNavigate();
   const { data: project, isLoading, isError, error, refetch } = useProject(projectId || "");
-  const { data: owner } = useUser(project?.owner_id ?? "");
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [createIssueOpen, setCreateIssueOpen] = useState(false);
@@ -298,8 +296,14 @@ const ProjectDetailPage = () => {
                 </Badge>
                 <span>·</span>
                 <span>
-                  Created by:{" "}
-                  {owner?.display_name ?? owner?.username ?? `${project?.owner_id?.slice(0, 8)}...`}
+                  Created by: {(() => {
+                    const ownerUser = userMap.get(project?.owner_id ?? "");
+                    return (
+                      ownerUser?.display_name ??
+                      ownerUser?.username ??
+                      `${project?.owner_id?.slice(0, 8)}...`
+                    );
+                  })()}
                 </span>
                 <span>·</span>
                 <span>
