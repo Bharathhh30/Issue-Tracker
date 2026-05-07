@@ -44,9 +44,8 @@ async def test_login_nonexistent_email(client):
         LOGIN_URL,
         json={"email": "nobody@example.com", "password": "StrongPass1!"},
     )
-    assert response.status_code == 401
-    # Must not reveal user doesn't exist � same message as wrong password
-    assert "detail" in response.json()
+    assert response.status_code == 404
+    assert response.json()["error"]["message"] == "Email not registered."
 
 
 @pytest.mark.asyncio

@@ -405,7 +405,10 @@ async def test_mfa_rate_limit_returns_429_after_5_attempts(client):
             )
 
         assert resp.status_code == 429
-        assert "detail" in resp.json()
+        assert (
+            resp.json()["error"]["message"]
+            == "Too many MFA attempts. Try again in 5 minutes."
+        )
 
 
 # ---------------------------------------------------------------------------

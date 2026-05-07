@@ -3,9 +3,9 @@
 import uuid
 from typing import Any
 
-from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.exceptions import InvalidTokenSubjectException, UserNotFoundException
 from app.repositories.user_repo import UserRepository
 from app.schemas.internal import UserProfileResponse
 from app.schemas.user import UpdateProfileRequest, UserMeResponse
@@ -28,17 +28,11 @@ async def get_profile(user_id_str: str, session: AsyncSession) -> UserMeResponse
     try:
         uid = uuid.UUID(user_id_str)
     except ValueError:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid token subject.",
-        )
+        raise InvalidTokenSubjectException()
 
     user = await UserRepository(session).get_by_id(uid)
     if not user:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="User not found.",
-        )
+        raise UserNotFoundException()
     return UserMeResponse.from_user(user)
 
 
@@ -67,18 +61,12 @@ async def update_profile(
     try:
         uid = uuid.UUID(user_id_str)
     except ValueError:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid token subject.",
-        )
+        raise InvalidTokenSubjectException()
 
     repo = UserRepository(session)
     user = await repo.get_by_id(uid)
     if not user:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="User not found.",
-        )
+        raise UserNotFoundException()
 
     updates: dict[str, Any] = {
         k: v for k, v in data.model_dump().items() if v is not None
@@ -131,10 +119,7 @@ async def get_user_internal(
     """
     user = await UserRepository(session).get_by_id(user_id)
     if not user:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="User not found.",
-        )
+        raise UserNotFoundException()
     return UserProfileResponse(
         id=str(user.id),
         username=user.username,

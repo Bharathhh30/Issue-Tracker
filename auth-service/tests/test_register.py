@@ -30,7 +30,7 @@ async def test_register_duplicate_email(client):
     duplicate = {**VALID_PAYLOAD, "username": "otheruser"}
     response = await client.post(REGISTER_URL, json=duplicate)
     assert response.status_code == 409
-    assert "email" in response.json()["detail"].lower()
+    assert "email" in response.json()["error"]["message"].lower()
 
 
 @pytest.mark.asyncio
@@ -39,7 +39,7 @@ async def test_register_duplicate_username(client):
     duplicate = {**VALID_PAYLOAD, "email": "other@example.com"}
     response = await client.post(REGISTER_URL, json=duplicate)
     assert response.status_code == 409
-    assert "username" in response.json()["detail"].lower()
+    assert "username" in response.json()["error"]["message"].lower()
 
 
 @pytest.mark.asyncio

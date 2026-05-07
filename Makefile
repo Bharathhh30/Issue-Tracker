@@ -46,7 +46,7 @@ install:
 	@echo -e "$(CYAN)==> [5/7] Generating RSA key pair...$(RESET)"
 	"$(MAKE)" gen-keys
 
-	@echo -e "$(CYAN)==> [6/7] Setting up auth-service .env...$(RESET)"
+	@echo -e "$(CYAN)==> [6/7] Setting up .env files for both services...$(RESET)"
 	"$(MAKE)" setup-env
 
 	@echo -e "$(CYAN)==> [7/7] Starting Docker infra + running migrations...$(RESET)"
@@ -60,29 +60,22 @@ install:
 # ============================================================
 gen-keys:
 	@echo -e "$(YELLOW)Generating RSA 2048-bit key pair...$(RESET)"
-	openssl genrsa -out $(PRIVATE_KEY) 2048
-	openssl rsa -in $(PRIVATE_KEY) -pubout -out $(PUBLIC_KEY)
+	python -c "\
+from cryptography.hazmat.primitives.asymmetric import rsa; \
+from cryptography.hazmat.primitives import serialization; \
+k = rsa.generate_private_key(public_exponent=65537, key_size=2048); \
+open('$(PRIVATE_KEY)', 'wb').write(k.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption())); \
+open('$(PUBLIC_KEY)', 'wb').write(k.public_key().public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo)); \
+print('Keys written.')"
 	@echo -e "$(GREEN)✔  Keys written to $(PRIVATE_KEY) and $(PUBLIC_KEY)$(RESET)"
 
 # ============================================================
 #  setup-env — copy .env.example and inject real RSA keys
 # ============================================================
 setup-env:
-	@if [ ! -f "$(ENV_EXAMPLE)" ]; then \
-		echo -e "$(YELLOW)⚠  $(ENV_EXAMPLE) not found — skipping env setup.$(RESET)"; \
-		exit 0; \
-	fi
-	@echo -e "$(YELLOW)Creating $(ENV_FILE) from $(ENV_EXAMPLE)...$(RESET)"
-	cp $(ENV_EXAMPLE) $(ENV_FILE)
-	@if [ -f "$(PRIVATE_KEY)" ] && [ -f "$(PUBLIC_KEY)" ]; then \
-		PRIV_KEY_ESC=$$(awk '{printf "%s\\n", $$0}' $(PRIVATE_KEY)); \
-		PUB_KEY_ESC=$$(awk '{printf "%s\\n", $$0}' $(PUBLIC_KEY)); \
-		sed -i "s|^JWT_PRIVATE_KEY=.*|JWT_PRIVATE_KEY=$$PRIV_KEY_ESC|" $(ENV_FILE); \
-		sed -i "s|^JWT_PUBLIC_KEY=.*|JWT_PUBLIC_KEY=$$PUB_KEY_ESC|" $(ENV_FILE); \
-		echo -e "$(GREEN)✔  RSA keys injected into $(ENV_FILE)$(RESET)"; \
-	else \
-		echo -e "$(YELLOW)⚠  PEM files not found — run 'make gen-keys' first.$(RESET)"; \
-	fi
+	@echo -e "$(YELLOW)Creating .env files for both services...$(RESET)"
+	python scripts/setup_env.py
+	@echo -e "$(GREEN)✔  .env files ready$(RESET)"
 
 # ============================================================
 #  infra-up — start Postgres + Redis, then init databases
@@ -92,25 +85,12 @@ infra-up:
 	docker compose -f $(INFRA_FILE) up -d --wait
 
 	@echo -e "$(YELLOW)Waiting for auth_db to be ready...$(RESET)"
-	@until docker exec auth_db pg_isready -U postgres -d auth_db > /dev/null 2>&1; do \
-		echo "  auth_db not ready yet, waiting..."; sleep 2; \
-	done
-	@echo -e "$(GREEN)✔  auth_db is ready$(RESET)"
-
-	@echo -e "$(YELLOW)Waiting for project_db to be ready...$(RESET)"
-	@until docker exec project_db pg_isready -U postgres -d project_db > /dev/null 2>&1; do \
-		echo "  project_db not ready yet, waiting..."; sleep 2; \
-	done
-	@echo -e "$(GREEN)✔  project_db is ready$(RESET)"
-
+	@echo -e "$(GREEN)✔  All containers healthy$(RESET)"
 	@echo -e "$(YELLOW)Initialising auth database schema...$(RESET)"
-	docker exec -i auth_db psql -U postgres -d auth_db \
-		< $(INFRA_POSTGRES)/init-auth-db.sql
+	docker exec -i auth_db psql -U postgres -d auth_db < $(INFRA_POSTGRES)/init-auth-db.sql
 	@echo -e "$(GREEN)✔  auth_db initialised$(RESET)"
-
 	@echo -e "$(YELLOW)Initialising project database schema...$(RESET)"
-	docker exec -i project_db psql -U postgres -d project_db \
-		< $(INFRA_POSTGRES)/init-project-db.sql
+	docker exec -i project_db psql -U postgres -d project_db < $(INFRA_POSTGRES)/init-project-db.sql
 	@echo -e "$(GREEN)✔  project_db initialised$(RESET)"
 
 # ============================================================
@@ -208,7 +188,7 @@ help:
 	@echo -e "$(CYAN)-----------------$(RESET)"
 	@echo -e "  $(GREEN)install$(RESET)          Full setup: deps, keys, env, infra, migrations"
 	@echo -e "  $(GREEN)gen-keys$(RESET)         Generate RSA 2048-bit key pair (private.pem / public.pem)"
-	@echo -e "  $(GREEN)setup-env$(RESET)        Create auth-service/.env from .env.example with RSA keys"
+	@echo -e "  $(GREEN)setup-env$(RESET)        Create .env for both services with RSA keys injected"
 	@echo -e "  $(GREEN)infra-up$(RESET)         Start Postgres + Redis, initialise databases"
 	@echo -e "  $(GREEN)infra-down$(RESET)       Stop infrastructure containers"
 	@echo -e "  $(GREEN)migrate$(RESET)          Run Alembic migrations for both services"
@@ -222,146 +202,3 @@ help:
 	@echo -e "  $(GREEN)clean$(RESET)            Remove __pycache__, .pytest_cache, *.pyc"
 	@echo -e "  $(GREEN)help$(RESET)             Show this message"
 	@echo -e ""
-	@echo ""
-	@echo "=== Step 3/7: Installing auth-service Python dependencies ==="
-	cd auth-service && pip install -e ".[dev]"
-
-	@echo ""
-	@echo "=== Step 4/7: Installing project-service Python dependencies ==="
-	@if [ -f project-service/pyproject.toml ]; then \
-		cd project-service && pip install -e ".[dev]"; \
-	else \
-		echo "  project-service not scaffolded yet — skipping"; \
-	fi
-
-	@echo ""
-	@echo "=== Step 5/7: Starting infrastructure (Postgres + Redis) ==="
-	docker compose -f docker-compose.infra.yml up -d
-	@echo "  Waiting 5s for Postgres to be ready..."
-	sleep 5
-
-	@echo ""
-	@echo "=== Step 6/7: Running auth-service Alembic migrations ==="
-	cd auth-service && alembic upgrade head
-
-	@echo ""
-	@echo "=== Step 7/7: Running project-service Alembic migrations ==="
-	@if [ -f project-service/alembic.ini ]; then \
-		cd project-service && alembic upgrade head; \
-	else \
-		echo "  project-service migrations not ready yet — skipping"; \
-	fi
-
-	@echo ""
-	@echo "=== Setup complete! ==="
-	@echo "  Every commit runs: ruff check + biome format + commitlint"
-	@echo "  Run 'make lint-fix' before pushing to auto-fix import issues"
-	@echo "  Run 'make test' to run all tests"
-	@echo ""
-
-# ──────────────────────────────────────────────────────────
-# RSA KEY GENERATION — run once per environment
-# ──────────────────────────────────────────────────────────
-gen-keys:
-	@echo "Generating RSA-2048 key pair for JWT signing..."
-	@openssl genrsa -out auth-service/private.pem 2048 2>/dev/null
-	@openssl rsa -in auth-service/private.pem -pubout -out auth-service/public.pem 2>/dev/null
-	@echo "  Keys written to auth-service/private.pem and auth-service/public.pem"
-	@echo "  IMPORTANT: Never commit these files — add them to .gitignore"
-
-setup-env:
-	@if [ -f auth-service/.env ]; then \
-		echo "  auth-service/.env already exists — skipping to avoid overwriting secrets."; \
-		echo "  Delete it manually and re-run if you want a fresh setup."; \
-	else \
-		echo "Generating RSA-2048 key pair..."; \
-		openssl genrsa -out /tmp/auth_private.pem 2048 2>/dev/null; \
-		openssl rsa -in /tmp/auth_private.pem -pubout -out /tmp/auth_public.pem 2>/dev/null; \
-		PRIV=$$(awk 'NF{printf "%s\\n", $$0}' /tmp/auth_private.pem | sed 's/\\n$$//'); \
-		PUB=$$(awk 'NF{printf "%s\\n", $$0}' /tmp/auth_public.pem | sed 's/\\n$$//'); \
-		cp auth-service/.env.example auth-service/.env; \
-		sed -i "s|JWT_PRIVATE_KEY=.*|JWT_PRIVATE_KEY=\"$$PRIV\"|" auth-service/.env; \
-		sed -i "s|JWT_PUBLIC_KEY=.*|JWT_PUBLIC_KEY=\"$$PUB\"|" auth-service/.env; \
-		rm -f /tmp/auth_private.pem /tmp/auth_public.pem; \
-		echo "  auth-service/.env created with real RSA keys."; \
-	fi
-
-# ──────────────────────────────────────────────────────────
-# INFRASTRUCTURE
-# ──────────────────────────────────────────────────────────
-infra-up:
-	docker compose -f docker-compose.infra.yml up -d
-
-infra-down:
-	docker compose -f docker-compose.infra.yml down
-
-# ──────────────────────────────────────────────────────────
-# MIGRATIONS
-# ──────────────────────────────────────────────────────────
-migrate:
-	cd auth-service && alembic upgrade head
-	@if [ -f project-service/alembic.ini ]; then cd project-service && alembic upgrade head; fi
-
-migrate-auth:
-	cd auth-service && alembic upgrade head
-
-migrate-project:
-	@if [ -f project-service/alembic.ini ]; then \
-		cd project-service && alembic upgrade head; \
-	else \
-		echo "project-service migrations not ready yet"; \
-	fi
-
-# ──────────────────────────────────────────────────────────
-# LINTING  — always run lint-fix before pushing
-# ──────────────────────────────────────────────────────────
-lint:
-	ruff check auth-service/ project-service/
-
-lint-fix:
-	@echo "Auto-fixing all ruff issues (import sort, formatting)..."
-	ruff check --fix auth-service/ project-service/
-	@echo "Done. Run 'make lint' to verify no remaining issues."
-
-# ──────────────────────────────────────────────────────────
-# TESTS
-# ──────────────────────────────────────────────────────────
-test-auth:
-	cd auth-service && pytest -v
-
-test-project:
-	@if [ -d project-service/tests ]; then \
-		cd project-service && pytest -v; \
-	else \
-		echo "project-service tests not ready yet"; \
-	fi
-
-test: test-auth test-project
-
-# ──────────────────────────────────────────────────────────
-# CLEANUP
-# ──────────────────────────────────────────────────────────
-clean:
-	find . -type d -name "__pycache__" -exec rm -rf {} + 2>/dev/null || true
-	find . -type d -name ".pytest_cache" -exec rm -rf {} + 2>/dev/null || true
-	find . -name "*.pyc" -delete 2>/dev/null || true
-
-# ──────────────────────────────────────────────────────────
-# HELP
-# ──────────────────────────────────────────────────────────
-help:
-	@echo ""
-	@echo "Available targets:"
-	@echo "  make install        — Full project setup (deps + docker + migrations)"
-	@echo "  make infra-up       — Start Postgres + Redis containers"
-	@echo "  make infra-down     — Stop containers"
-	@echo "  make migrate        — Run all pending Alembic migrations"
-	@echo "  make migrate-auth   — Run auth-service migrations only"
-	@echo "  make lint           — Check for ruff lint errors"
-	@echo "  make lint-fix       — Auto-fix ruff errors (run before pushing!)"
-	@echo "  make gen-keys       — Generate RSA-2048 key pair to auth-service/*.pem"
-	@echo "  make setup-env      — Create auth-service/.env with real RSA keys (safe, skips if exists)"
-	@echo "  make test           — Run all tests"
-	@echo "  make test-auth      — Run auth-service tests only"
-	@echo "  make clean          — Remove __pycache__ and .pytest_cache"
-	@echo ""

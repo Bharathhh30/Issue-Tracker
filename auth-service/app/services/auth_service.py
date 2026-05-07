@@ -4,9 +4,16 @@ import hashlib
 import uuid
 from datetime import UTC, datetime
 
-from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.exceptions import (
+    AccountDeactivatedException,
+    EmailAlreadyRegisteredException,
+    EmailNotFoundException,
+    InvalidCredentialsException,
+    InvalidOrExpiredTokenException,
+    UsernameAlreadyTakenException,
+)
 from app.repositories.token_repo import TokenRepository
 from app.repositories.user_repo import UserRepository
 from app.schemas.auth import (
@@ -53,16 +60,10 @@ async def register(
     repo = UserRepository(session)
 
     if await repo.get_by_email(data.email):
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="An account with this email already exists.",
-        )
+        raise EmailAlreadyRegisteredException()
 
     if await repo.get_by_username(data.username):
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="This username is already taken.",
-        )
+        raise UsernameAlreadyTakenException()
 
     user = await repo.create(
         email=data.email,
@@ -116,24 +117,14 @@ async def login(
     repo = UserRepository(session)
     user = await repo.get_by_email(data.email)
 
-    # identical error for missing user and wrong password — prevents enumeration
-    if not user or not user.password_hash:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid email or password.",
-        )
+    if not user:
+        raise EmailNotFoundException()
 
-    if not verify_password(data.password, user.password_hash):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid email or password.",
-        )
+    if not user.password_hash or not verify_password(data.password, user.password_hash):
+        raise InvalidCredentialsException()
 
     if not user.is_active:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Account is deactivated.",
-        )
+        raise AccountDeactivatedException()
 
     # MFA check — if enabled, issue a short-lived session instead of JWT
     if user.mfa_enabled:
@@ -237,26 +228,17 @@ async def confirm_password_reset(
     """
     user_id_str = await consume_password_reset_token(data.token, redis)
     if not user_id_str:
-        raise HTTPException(
-            status_code=status.HTTP_410_GONE,
-            detail="Password reset token is invalid or has expired.",
-        )
+        raise InvalidOrExpiredTokenException()
 
     try:
         user_id = uuid.UUID(user_id_str)
     except ValueError:
-        raise HTTPException(
-            status_code=status.HTTP_410_GONE,
-            detail="Password reset token is invalid or has expired.",
-        )
+        raise InvalidOrExpiredTokenException()
 
     repo = UserRepository(session)
     user = await repo.get_by_id(user_id)
     if not user:
-        raise HTTPException(
-            status_code=status.HTTP_410_GONE,
-            detail="Password reset token is invalid or has expired.",
-        )
+        raise InvalidOrExpiredTokenException()
 
     await repo.update(user, password_hash=hash_password(data.new_password))
 
@@ -297,10 +279,7 @@ async def refresh_tokens(
     user = await UserRepository(session).get_by_id(db_token.user_id)  # type: ignore[union-attr]
 
     if not user or not user.is_active:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Account is deactivated.",
-        )
+        raise AccountDeactivatedException()
 
     access_token = issue_access_token(
         user_id=str(user.id),

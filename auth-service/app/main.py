@@ -3,10 +3,13 @@
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.config import settings
+from app.core.exceptions import AuthServiceBaseException
 from app.db.init_db import run_migrations
 from app.redis.client import close_redis_pool, get_redis_pool
 from app.routers.v1.auth import auth_router, jwks_router
@@ -42,6 +45,47 @@ app = FastAPI(
     docs_url="/docs" if settings.ENVIRONMENT == "development" else None,
     redoc_url=None,
 )
+
+
+@app.exception_handler(AuthServiceBaseException)
+async def auth_exception_handler(
+    _request: Request, exc: AuthServiceBaseException
+) -> JSONResponse:
+    body: dict = {"error": {"message": exc.message}}
+    if exc.detail:
+        body["error"]["detail"] = exc.detail
+    return JSONResponse(status_code=exc.status_code, content=body)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error_handler(
+    _request: Request, exc: RequestValidationError
+) -> JSONResponse:
+    errors = []
+    for err in exc.errors():
+        clean_err = {
+            "type": err.get("type"),
+            "loc": err.get("loc"),
+            "msg": err.get("msg"),
+        }
+        if "input" in err:
+            clean_err["input"] = err["input"]
+        errors.append(clean_err)
+    return JSONResponse(
+        status_code=422,
+        content={"error": {"message": "Invalid request data.", "details": errors}},
+    )
+
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(
+    _request: Request, exc: Exception
+) -> JSONResponse:
+    return JSONResponse(
+        status_code=500,
+        content={"error": {"message": "Internal server error."}},
+    )
+
 
 app.add_middleware(
     CORSMiddleware,
