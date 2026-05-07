@@ -106,17 +106,26 @@ export const MultiStepLoader = ({
       setCurrentState(0);
       return;
     }
-    const timeout = setTimeout(() => {
-      setCurrentState((prevState) =>
-        loop
-          ? prevState === loadingStates.length - 1
-            ? 0
-            : prevState + 1
-          : Math.min(prevState + 1, loadingStates.length - 1)
-      );
-    }, duration);
 
-    return () => clearTimeout(timeout);
+    let current = 0;
+    let timeoutId: ReturnType<typeof setTimeout>;
+
+    const advance = () => {
+      current = loop
+        ? current === loadingStates.length - 1
+          ? 0
+          : current + 1
+        : Math.min(current + 1, loadingStates.length - 1);
+      setCurrentState(current);
+
+      if (loop || current < loadingStates.length - 1) {
+        timeoutId = setTimeout(advance, duration);
+      }
+    };
+
+    timeoutId = setTimeout(advance, duration);
+
+    return () => clearTimeout(timeoutId);
   }, [loading, loop, loadingStates.length, duration]);
   return (
     <AnimatePresence mode="wait">

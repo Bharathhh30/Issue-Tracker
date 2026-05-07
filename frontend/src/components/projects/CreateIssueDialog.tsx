@@ -48,16 +48,17 @@ const CreateIssueDialog = ({
     };
 
     try {
+      const startTime = Date.now();
       setCreating(true);
       const issue = await mutateAsync(payload);
-      setTimeout(
-        () => {
-          setCreating(false);
-          onIssueCreated?.(issue);
-          onOpenChange(false);
-        },
-        loadingStates.length * STEP_DURATION - 500
-      );
+      const elapsed = Date.now() - startTime;
+      const totalDuration = loadingStates.length * STEP_DURATION;
+      const delay = Math.max(totalDuration - elapsed, 0) + 300;
+      setTimeout(() => {
+        setCreating(false);
+        onIssueCreated?.(issue);
+        onOpenChange(false);
+      }, delay);
     } catch (error) {
       setCreating(false);
       throw error;
