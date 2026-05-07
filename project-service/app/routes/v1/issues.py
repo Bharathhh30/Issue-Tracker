@@ -171,6 +171,7 @@ async def list_issues(
         status_id=filters.status_id,
         priority_id=filters.priority_id,
         assignee_id=filters.assignee_id,
+        tag_ids=filters.tag_ids or None,
         search=filters.search,
         limit=filters.limit,
         offset=filters.offset,
