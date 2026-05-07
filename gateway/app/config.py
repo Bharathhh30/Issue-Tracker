@@ -30,9 +30,11 @@ class Settings(BaseSettings):
     # RSA public key — PEM format, literal \n in .env
     JWT_PUBLIC_KEY: str = ""
 
-    # Rate limiting
+    # Rate limiting — general
     RATE_LIMIT_MAX: int = 100
     RATE_LIMIT_WINDOW_SEC: int = 60
+    # Rate limiting — auth endpoints (login/register brute-force protection)
+    AUTH_RATE_LIMIT_MAX: int = 30
 
     CORS_ORIGINS: str = "http://localhost:3000,http://localhost:5173"
 

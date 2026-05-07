@@ -17,6 +17,7 @@ services:
       - JWT_PUBLIC_KEY=${JWT_PUBLIC_KEY}
       - RATE_LIMIT_MAX=100
       - RATE_LIMIT_WINDOW_SEC=60
+      - AUTH_RATE_LIMIT_MAX=30
       - CORS_ORIGINS=http://localhost:3000,http://localhost:5173
     depends_on:
       redis:
@@ -57,16 +58,6 @@ services:
       project_db:
         condition: service_healthy
       redis:
-        condition: service_healthy
-
-  # --- Nginx (port 80) ---
-  nginx:
-    build: ./nginx
-    container_name: nginx
-    ports:
-      - "80:80"
-    depends_on:
-      gateway:
         condition: service_healthy
 
   # --- Infrastructure (mirrors docker-compose.infra.yml for full-stack) ---
