@@ -24,10 +24,14 @@ class IssueFilterParams:
             None,
             description="Filter by assignee UUID",
         ),
+        tag_ids: list[uuid.UUID] = Query(
+            default_factory=list,
+            description="Filter by tag UUID (multiple allowed — any match)",
+        ),
         search: str | None = Query(
             None,
             max_length=500,
-            description="Case-insensitive LIKE search across title and description",
+            description="Case-insensitive LIKE search across title, description, and tag names",
         ),
         limit: int = Query(
             20,
@@ -44,6 +48,7 @@ class IssueFilterParams:
         self.status_id = status_id
         self.priority_id = priority_id
         self.assignee_id = assignee_id
+        self.tag_ids = tag_ids
         self.search = search
         self.limit = limit
         self.offset = offset
