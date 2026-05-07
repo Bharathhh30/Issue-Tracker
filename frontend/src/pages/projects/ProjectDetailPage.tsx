@@ -1,3 +1,5 @@
+import { AssigneeKanban } from "@/components/kanban/AssigneeKanban";
+import { CustomKanban } from "@/components/kanban/CustomKanban";
 import PageWrapper from "@/components/motion/PageWrapper";
 import CreateIssueDialog from "@/components/projects/CreateIssueDialog";
 import EditProjectDialog from "@/components/projects/EditProjectDialog";
@@ -17,6 +19,15 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PageLoader } from "@/components/ui/page-loader";
 import {
+  Pagination,
+  PaginationContent,
+  PaginationEllipsis,
+  PaginationItem,
+  PaginationLink,
+  PaginationNext,
+  PaginationPrevious,
+} from "@/components/ui/pagination";
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -35,7 +46,9 @@ import { useProjectMembers } from "@/hooks/useProjectMembers";
 import { useProjectRoles } from "@/hooks/useProjectRoles";
 import { useUpdateMemberRole } from "@/hooks/useUpdateMemberRole";
 import { useUpdateRole } from "@/hooks/useUpdateRole";
+import { issueService } from "@/services/issue.service";
 import type { ProjectRole, UserListItem } from "@/types/project";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircle,
   ArrowLeft,
@@ -46,7 +59,6 @@ import {
   Loader2,
   Pencil,
   Plus,
-  Settings,
   Trash2,
   Users,
   X,
@@ -78,6 +90,57 @@ const ProjectDetailPage = () => {
     ...(debouncedSearch ? { search: debouncedSearch } : {}),
   });
   const issues = issuesResponse?.data ?? [];
+  const PAGE_SIZE = 10;
+  const [issuePage, setIssuePage] = useState(1);
+  const totalIssuePages = Math.ceil(issues.length / PAGE_SIZE);
+  const paginatedIssues = issues.slice((issuePage - 1) * PAGE_SIZE, issuePage * PAGE_SIZE);
+  const handleFiltersChange = (newFilters: Omit<IssueFilters, "search" | "limit" | "offset">) => {
+    setFilters(newFilters);
+    setIssuePage(1);
+  };
+  const handleSearchChange = (newSearch: string) => {
+    setSearch(newSearch);
+    setIssuePage(1);
+  };
+  const getPageNumbers = (
+    current: number,
+    total: number
+  ): { key: string; value: number | "ellipsis" }[] => {
+    const pages: { key: string; value: number | "ellipsis" }[] = [];
+    if (total <= 7) {
+      for (let i = 1; i <= total; i++) pages.push({ key: `page-${i}`, value: i });
+    } else {
+      pages.push({ key: "page-1", value: 1 });
+      if (current > 3) pages.push({ key: "ellipsis-start", value: "ellipsis" });
+      for (let i = Math.max(2, current - 1); i <= Math.min(total - 1, current + 1); i++) {
+        pages.push({ key: `page-${i}`, value: i });
+      }
+      if (current < total - 2) pages.push({ key: "ellipsis-end", value: "ellipsis" });
+      pages.push({ key: `page-${total}`, value: total });
+    }
+    return pages;
+  };
+  const queryClient = useQueryClient();
+  const updateStatusMutation = useMutation({
+    mutationFn: ({ issueId, statusId }: { issueId: string; statusId: string }) =>
+      issueService.update(issueId, { status_id: statusId }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["issues", "list", projectId] });
+    },
+    onError: () => {
+      toast.error("Failed to update issue status");
+    },
+  });
+  const updateAssigneeMutation = useMutation({
+    mutationFn: ({ issueId, assigneeId }: { issueId: string; assigneeId: string | null }) =>
+      issueService.update(issueId, { assignee_id: assigneeId }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["issues", "list", projectId] });
+    },
+    onError: () => {
+      toast.error("Failed to reassign issue");
+    },
+  });
 
   // Members tab state
   const [showRoleForm, setShowRoleForm] = useState(false);
@@ -359,7 +422,7 @@ const ProjectDetailPage = () => {
           <TabsList className="grid w-full grid-cols-3 max-w-md">
             <TabsTrigger value="issues">Issues</TabsTrigger>
             <TabsTrigger value="members">Members</TabsTrigger>
-            <TabsTrigger value="settings">Settings</TabsTrigger>
+            <TabsTrigger value="kanban">Kanban</TabsTrigger>
           </TabsList>
 
           <TabsContent value="issues" className="mt-4">
@@ -367,8 +430,8 @@ const ProjectDetailPage = () => {
               projectId={projectId}
               filters={filters}
               search={search}
-              onFiltersChange={setFilters}
-              onSearchChange={setSearch}
+              onFiltersChange={handleFiltersChange}
+              onSearchChange={handleSearchChange}
               projectMembers={projectMembers}
               userMap={userMap}
             />
@@ -408,27 +471,73 @@ const ProjectDetailPage = () => {
                 </p>
               </div>
             ) : (
-              <div className="space-y-2">
-                {issues.map((issue) => (
-                  <button
-                    key={issue.id}
-                    type="button"
-                    className="flex items-center gap-3 p-3 rounded-lg border bg-card hover:bg-muted/40 cursor-pointer transition-colors w-full text-left"
-                    onClick={() => navigate(`/projects/${projectId}/issues/${issue.id}`)}
-                  >
-                    <span
-                      className="size-2 rounded-full shrink-0"
-                      style={{ backgroundColor: issue.priority.color_hex }}
-                    />
-                    <span className="font-mono text-xs text-muted-foreground shrink-0">
-                      {issue.issue_key ?? "—"}
-                    </span>
-                    <span className="text-sm font-medium flex-1 truncate">{issue.title}</span>
-                    <span className="text-xs text-muted-foreground shrink-0">
-                      {issue.status.label}
-                    </span>
-                  </button>
-                ))}
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  {paginatedIssues.map((issue) => (
+                    <button
+                      key={issue.id}
+                      type="button"
+                      className="flex items-center gap-3 p-3 rounded-lg border bg-card hover:bg-muted/40 cursor-pointer transition-colors w-full text-left"
+                      onClick={() => navigate(`/projects/${projectId}/issues/${issue.id}`)}
+                    >
+                      <span
+                        className="size-2 rounded-full shrink-0"
+                        style={{ backgroundColor: issue.priority.color_hex }}
+                      />
+                      <span className="font-mono text-xs text-muted-foreground shrink-0">
+                        {issue.issue_key ?? "—"}
+                      </span>
+                      <span className="text-sm font-medium flex-1 truncate">{issue.title}</span>
+                      <span className="text-xs text-muted-foreground shrink-0">
+                        {issue.status.label}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+
+                {totalIssuePages > 1 && (
+                  <Pagination>
+                    <PaginationContent>
+                      <PaginationItem>
+                        <PaginationPrevious
+                          onClick={() => setIssuePage((p) => Math.max(1, p - 1))}
+                          aria-disabled={issuePage === 1}
+                          className={
+                            issuePage === 1 ? "pointer-events-none opacity-50" : "cursor-pointer"
+                          }
+                        />
+                      </PaginationItem>
+                      {getPageNumbers(issuePage, totalIssuePages).map(({ key, value }) =>
+                        value === "ellipsis" ? (
+                          <PaginationItem key={key}>
+                            <PaginationEllipsis />
+                          </PaginationItem>
+                        ) : (
+                          <PaginationItem key={key}>
+                            <PaginationLink
+                              isActive={issuePage === value}
+                              onClick={() => setIssuePage(value)}
+                              className="cursor-pointer"
+                            >
+                              {value}
+                            </PaginationLink>
+                          </PaginationItem>
+                        )
+                      )}
+                      <PaginationItem>
+                        <PaginationNext
+                          onClick={() => setIssuePage((p) => Math.min(totalIssuePages, p + 1))}
+                          aria-disabled={issuePage === totalIssuePages}
+                          className={
+                            issuePage === totalIssuePages
+                              ? "pointer-events-none opacity-50"
+                              : "cursor-pointer"
+                          }
+                        />
+                      </PaginationItem>
+                    </PaginationContent>
+                  </Pagination>
+                )}
               </div>
             )}
           </TabsContent>
@@ -779,25 +888,31 @@ const ProjectDetailPage = () => {
                 )}
               </div>
             </div>
+
+            {/* Assignee Kanban */}
+            <div className="space-y-4 pt-4 border-t">
+              <h3 className="text-lg font-semibold text-foreground">Assignment Board</h3>
+              <p className="text-sm text-muted-foreground">
+                Drag issues between members to reassign them.
+              </p>
+              <AssigneeKanban
+                projectId={projectId}
+                members={projectMembers ?? []}
+                userMap={userMap}
+                onAssigneeChange={(issueId, assigneeId) =>
+                  updateAssigneeMutation.mutate({ issueId, assigneeId })
+                }
+              />
+            </div>
           </TabsContent>
 
-          <TabsContent value="settings" className="space-y-6">
-            <h2 className="text-lg font-semibold text-foreground">Settings</h2>
-
-            {/* Empty state */}
-            <div className="flex flex-col items-center justify-center py-16 text-center space-y-6">
-              <div className="flex justify-center">
-                <Settings className="size-12 text-muted-foreground" />
-              </div>
-              <div className="space-y-2">
-                <h3 className="text-base font-semibold text-foreground">
-                  Project settings coming soon
-                </h3>
-                <p className="text-sm text-muted-foreground max-w-md">
-                  Advanced project configuration options will be available in a future update.
-                </p>
-              </div>
-            </div>
+          <TabsContent value="kanban">
+            <CustomKanban
+              projectId={projectId || ""}
+              onStatusChange={(issueId, statusId) =>
+                updateStatusMutation.mutate({ issueId, statusId })
+              }
+            />
           </TabsContent>
         </Tabs>
       </div>
