@@ -517,28 +517,28 @@ class TestIssuesAuthRequired:
                 "priority_id": str(TEST_PRIORITY_ID),
             },
         )
-        assert resp.status_code == 403
+        assert resp.status_code == 401
 
     async def test_get_issue_no_auth(self, unauthed_client):
         resp = await unauthed_client.get(f"/api/v1/issues/{TEST_ISSUE_ID}")
-        assert resp.status_code == 403
+        assert resp.status_code == 401
 
     async def test_list_issues_no_auth(self, unauthed_client):
         resp = await unauthed_client.get(
             "/api/v1/issues", params={"project_id": str(TEST_PROJECT_ID)}
         )
-        assert resp.status_code == 403
+        assert resp.status_code == 401
 
     async def test_update_issue_no_auth(self, unauthed_client):
         resp = await unauthed_client.patch(
             f"/api/v1/issues/{TEST_ISSUE_ID}",
             json={"title": "No auth"},
         )
-        assert resp.status_code == 403
+        assert resp.status_code == 401
 
     async def test_delete_issue_no_auth(self, unauthed_client):
         resp = await unauthed_client.delete(f"/api/v1/issues/{TEST_ISSUE_ID}")
-        assert resp.status_code == 403
+        assert resp.status_code == 401
 
 
 # ===================================================================
