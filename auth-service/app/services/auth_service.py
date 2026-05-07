@@ -21,6 +21,7 @@ from app.schemas.auth import (
     PasswordResetConfirmRequest,
     RegisterRequest,
 )
+from app.services.email_service import send_password_reset_email
 from app.services.jwt_handler import issue_access_token
 from app.services.password import hash_password, verify_password
 from app.services.token_service import (
@@ -158,8 +159,9 @@ async def request_password_reset(
     """Initiate a password reset flow for the given email address.
 
     Always returns without error regardless of whether the email is registered —
-    prevents email enumeration (OWASP A07). In production the reset link would
-    be sent via email; Sprint 1 returns the raw token in development only.
+    prevents email enumeration (OWASP A07). Sends the reset link via the
+    configured email provider. In development the raw token is also returned
+    in the response body for easier testing.
 
     Args:
         email: The email address submitted by the user.
@@ -178,6 +180,8 @@ async def request_password_reset(
         return None  # caller always responds 202 — no enumeration signal
 
     raw_token = await store_password_reset_token(str(user.id), redis)
+
+    await send_password_reset_email(email, raw_token)
 
     if settings.ENVIRONMENT == "development":
         return raw_token
