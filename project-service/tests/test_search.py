@@ -596,6 +596,7 @@ class TestListIssuesFilteredService:
             status_id=TEST_STATUS_ID,
             priority_id=TEST_PRIORITY_ID,
             assignee_id=TEST_ASSIGNEE_ID,
+            tag_ids=None,
             search="login",
             limit=5,
             offset=10,
@@ -627,6 +628,7 @@ class TestListIssuesFilteredService:
             status_id=None,
             priority_id=None,
             assignee_id=None,
+            tag_ids=None,
             search=None,
             limit=20,
             offset=0,
@@ -870,3 +872,189 @@ class TestFilterByProjectRepo:
         await repo.filter_by_project(TEST_PROJECT_ID)
 
         assert session.execute.call_count == 2
+
+
+# ===================================================================
+# Route-level tests: tag filter and tag search
+# ===================================================================
+
+TEST_TAG_ID_2 = uuid.UUID("88888888-8888-8888-8888-888888888888")
+
+
+class TestTagFilterRoute:
+    """Route-level tests for tag_ids filter and tag name search."""
+
+    @patch(
+        "app.routes.v1.issues.issue_service.list_issues_filtered",
+        new_callable=AsyncMock,
+    )
+    async def test_single_tag_id_forwarded_to_service(self, mock_list, client):
+        """A single tag_ids param is forwarded as a list to the service."""
+        mock_list.return_value = ([StubIssue()], 1)
+
+        resp = await client.get(
+            "/api/v1/issues",
+            params={
+                "project_id": str(TEST_PROJECT_ID),
+                "tag_ids": str(TEST_TAG_ID_1),
+            },
+        )
+
+        assert resp.status_code == 200
+        call_kwargs = mock_list.call_args.kwargs
+        assert call_kwargs["tag_ids"] == [TEST_TAG_ID_1]
+
+    @patch(
+        "app.routes.v1.issues.issue_service.list_issues_filtered",
+        new_callable=AsyncMock,
+    )
+    async def test_multiple_tag_ids_forwarded_to_service(self, mock_list, client):
+        """Multiple tag_ids params are all forwarded to the service."""
+        mock_list.return_value = ([StubIssue()], 1)
+
+        resp = await client.get(
+            "/api/v1/issues",
+            params=[
+                ("project_id", str(TEST_PROJECT_ID)),
+                ("tag_ids", str(TEST_TAG_ID_1)),
+                ("tag_ids", str(TEST_TAG_ID_2)),
+            ],
+        )
+
+        assert resp.status_code == 200
+        call_kwargs = mock_list.call_args.kwargs
+        assert set(call_kwargs["tag_ids"]) == {TEST_TAG_ID_1, TEST_TAG_ID_2}
+
+    @patch(
+        "app.routes.v1.issues.issue_service.list_issues_filtered",
+        new_callable=AsyncMock,
+    )
+    async def test_no_tag_ids_passes_none_to_service(self, mock_list, client):
+        """When no tag_ids are provided, service receives None."""
+        mock_list.return_value = ([], 0)
+
+        await client.get(
+            "/api/v1/issues",
+            params={"project_id": str(TEST_PROJECT_ID)},
+        )
+
+        call_kwargs = mock_list.call_args.kwargs
+        assert call_kwargs["tag_ids"] is None
+
+    @patch(
+        "app.routes.v1.issues.issue_service.list_issues_filtered",
+        new_callable=AsyncMock,
+    )
+    async def test_tag_ids_combined_with_other_filters(self, mock_list, client):
+        """tag_ids can be combined with status, priority, and search filters."""
+        mock_list.return_value = ([StubIssue()], 1)
+
+        resp = await client.get(
+            "/api/v1/issues",
+            params={
+                "project_id": str(TEST_PROJECT_ID),
+                "status_id": str(TEST_STATUS_ID),
+                "tag_ids": str(TEST_TAG_ID_1),
+                "search": "login",
+            },
+        )
+
+        assert resp.status_code == 200
+        call_kwargs = mock_list.call_args.kwargs
+        assert call_kwargs["status_id"] == TEST_STATUS_ID
+        assert call_kwargs["tag_ids"] == [TEST_TAG_ID_1]
+        assert call_kwargs["search"] == "login"
+
+    async def test_invalid_tag_id_format_rejected(self, client):
+        """Non-UUID value for tag_ids returns 422."""
+        resp = await client.get(
+            "/api/v1/issues",
+            params={
+                "project_id": str(TEST_PROJECT_ID),
+                "tag_ids": "not-a-uuid",
+            },
+        )
+        assert resp.status_code == 422
+
+    @patch(
+        "app.routes.v1.issues.issue_service.list_issues_filtered",
+        new_callable=AsyncMock,
+    )
+    async def test_tag_search_param_forwarded(self, mock_list, client):
+        """search param (which now also matches tag names) is forwarded correctly."""
+        mock_list.return_value = ([StubIssue()], 1)
+
+        resp = await client.get(
+            "/api/v1/issues",
+            params={
+                "project_id": str(TEST_PROJECT_ID),
+                "search": "backend",
+            },
+        )
+
+        assert resp.status_code == 200
+        call_kwargs = mock_list.call_args.kwargs
+        assert call_kwargs["search"] == "backend"
+
+
+# ===================================================================
+# Service unit tests: tag_ids forwarding
+# ===================================================================
+
+
+class TestTagFilterService:
+    """Unit tests for tag_ids passthrough in list_issues_filtered."""
+
+    @patch("app.services.issue_service.IssueRepository")
+    @patch("app.services.issue_service.MemberRepository")
+    @patch("app.services.issue_service.ProjectRepository")
+    async def test_tag_ids_forwarded_to_repo(
+        self, MockProjectRepo, MockMemberRepo, MockIssueRepo
+    ):
+        """tag_ids list is passed as-is to filter_by_project."""
+        from app.services.issue_service import list_issues_filtered
+
+        mock_session = AsyncMock()
+        MockProjectRepo.return_value.get_by_id = AsyncMock(
+            return_value=StubProject(is_deleted=False)
+        )
+        MockMemberRepo.return_value.is_member = AsyncMock(return_value=True)
+        mock_repo = MockIssueRepo.return_value
+        mock_repo.filter_by_project = AsyncMock(return_value=([], 0))
+
+        await list_issues_filtered(
+            mock_session,
+            TEST_PROJECT_ID,
+            TEST_USER_ID,
+            tag_ids=[TEST_TAG_ID_1, TEST_TAG_ID_2],
+        )
+
+        call_kwargs = mock_repo.filter_by_project.call_args.kwargs
+        assert call_kwargs["tag_ids"] == [TEST_TAG_ID_1, TEST_TAG_ID_2]
+
+    @patch("app.services.issue_service.IssueRepository")
+    @patch("app.services.issue_service.MemberRepository")
+    @patch("app.services.issue_service.ProjectRepository")
+    async def test_empty_tag_ids_passes_none_to_repo(
+        self, MockProjectRepo, MockMemberRepo, MockIssueRepo
+    ):
+        """Empty list for tag_ids is normalized to None before repo call."""
+        from app.services.issue_service import list_issues_filtered
+
+        mock_session = AsyncMock()
+        MockProjectRepo.return_value.get_by_id = AsyncMock(
+            return_value=StubProject(is_deleted=False)
+        )
+        MockMemberRepo.return_value.is_member = AsyncMock(return_value=True)
+        mock_repo = MockIssueRepo.return_value
+        mock_repo.filter_by_project = AsyncMock(return_value=([], 0))
+
+        await list_issues_filtered(
+            mock_session,
+            TEST_PROJECT_ID,
+            TEST_USER_ID,
+            tag_ids=[],
+        )
+
+        call_kwargs = mock_repo.filter_by_project.call_args.kwargs
+        assert call_kwargs["tag_ids"] is None
