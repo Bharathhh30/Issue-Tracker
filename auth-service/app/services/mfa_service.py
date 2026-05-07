@@ -5,10 +5,24 @@ import uuid
 
 import pyotp
 from cryptography.fernet import Fernet, InvalidToken
-from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
+from app.core.exceptions import (
+    InvalidMFACodeException,
+    InvalidMFAPasswordException,
+    InvalidMFASessionFormatException,
+    InvalidMFASessionTokenException,
+    MFAAlreadyEnabledException,
+    MFAChallengeUserNotFoundException,
+    MFADecryptionFailedException,
+    MFAEncryptionNotConfiguredException,
+    MFANotConfiguredForAccountException,
+    MFANotEnabledException,
+    MFARateLimitExceededException,
+    MFASessionExpiredException,
+    MFASetupNotFoundException,
+)
 from app.repositories.user_repo import UserRepository
 from app.services.jwt_handler import issue_access_token
 from app.services.password import verify_password
@@ -28,10 +42,7 @@ def _get_fernet() -> Fernet:
     """
     key = settings.MFA_ENCRYPTION_KEY
     if not key:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="MFA encryption is not configured. Set MFA_ENCRYPTION_KEY.",
-        )
+        raise MFAEncryptionNotConfiguredException()
     return Fernet(key.encode() if isinstance(key, str) else key)
 
 
@@ -62,10 +73,7 @@ def _decrypt_secret(encrypted_secret: str) -> str:
     try:
         return _get_fernet().decrypt(encrypted_secret.encode()).decode()
     except InvalidToken as exc:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="MFA secret decryption failed.",
-        ) from exc
+        raise MFADecryptionFailedException() from exc
 
 
 def generate_totp_secret(email: str) -> tuple[str, str]:
@@ -115,10 +123,7 @@ async def _check_rate_limit(user_id: uuid.UUID, redis: object) -> None:
     if count == 1:
         await redis.expire(key, _MFA_RATE_LIMIT_TTL)
     if count > _MFA_RATE_LIMIT_MAX:
-        raise HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail="Too many MFA attempts. Try again in 5 minutes.",
-        )
+        raise MFARateLimitExceededException()
 
 
 async def setup_mfa(user_id: uuid.UUID, email: str, redis: object) -> tuple[str, str]:
@@ -171,25 +176,16 @@ async def verify_setup_mfa(
     pending_key = f"auth:mfa:pending:{user_id}"
     plain_secret = await redis.get(pending_key)
     if not plain_secret:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="No pending MFA setup found. Call POST /auth/mfa/setup first.",
-        )
+        raise MFASetupNotFoundException()
 
     repo = UserRepository(session)
     user = await repo.get_by_id(user_id)
     if user and user.mfa_enabled:
         await redis.delete(pending_key)
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="MFA is already enabled for this account.",
-        )
+        raise MFAAlreadyEnabledException()
 
     if not verify_totp_code(plain_secret, code):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid TOTP code.",
-        )
+        raise InvalidMFACodeException()
 
     encrypted = _encrypt_secret(plain_secret)
     await repo.update_mfa_fields(user_id, mfa_secret=encrypted, mfa_enabled=True)
@@ -226,23 +222,14 @@ async def disable_mfa(
     user = await repo.get_by_id(user_id)
 
     if not user or not user.mfa_enabled:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="MFA is not enabled for this account.",
-        )
+        raise MFANotEnabledException()
 
     if not user.password_hash or not verify_password(password, user.password_hash):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Incorrect password.",
-        )
+        raise InvalidMFAPasswordException()
 
     plain_secret = _decrypt_secret(user.mfa_secret)
     if not verify_totp_code(plain_secret, code):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid TOTP code.",
-        )
+        raise InvalidMFACodeException()
 
     await repo.update_mfa_fields(user_id, mfa_secret=None, mfa_enabled=False)
     await session.commit()
@@ -298,33 +285,21 @@ async def complete_mfa_login(
     stored_token = await redis.get(key)
 
     if stored_token is None:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="MFA session expired or not found. Please log in again.",
-        )
+        raise MFASessionExpiredException()
 
     # constant-time compare to prevent timing attacks on session token
     stored = stored_token if isinstance(stored_token, str) else stored_token.decode()
     if not secrets.compare_digest(stored, session_token):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid MFA session token.",
-        )
+        raise InvalidMFASessionTokenException()
 
     repo = UserRepository(session)
     user = await repo.get_by_id(user_id)
     if not user or not user.mfa_enabled or not user.mfa_secret:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="MFA not configured for this account.",
-        )
+        raise MFANotConfiguredForAccountException()
 
     plain_secret = _decrypt_secret(user.mfa_secret)
     if not verify_totp_code(plain_secret, code):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid TOTP code.",
-        )
+        raise InvalidMFACodeException()
 
     # one-time use — delete session immediately after successful verification
     await redis.delete(key)
@@ -360,10 +335,7 @@ async def complete_mfa_challenge(
         user_id_str, session_token = mfa_session_token.split(":", 1)
         user_id = uuid.UUID(user_id_str)
     except (ValueError, AttributeError) as exc:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid MFA session token format.",
-        ) from exc
+        raise InvalidMFASessionFormatException() from exc
 
     await complete_mfa_login(
         user_id=user_id,
@@ -376,10 +348,7 @@ async def complete_mfa_challenge(
     repo = UserRepository(session)
     user = await repo.get_by_id(user_id)
     if not user:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="User not found.",
-        )
+        raise MFAChallengeUserNotFoundException()
 
     access_token = issue_access_token(
         user_id=str(user.id),
