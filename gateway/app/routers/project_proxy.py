@@ -19,7 +19,8 @@ async def projects_proxy(
     token_payload: TokenPayload | None = Depends(verify_jwt),
 ) -> Response:
     """Forward all /api/v1/projects/* requests to project-service."""
-    return await _proxy(f"/api/v1/projects/{path}", request, token_payload)
+    upstream = f"/api/v1/projects/{path}".rstrip("/") or "/api/v1/projects"
+    return await _proxy(upstream, request, token_payload)
 
 
 @router.api_route(
@@ -31,7 +32,8 @@ async def issues_proxy(
     token_payload: TokenPayload | None = Depends(verify_jwt),
 ) -> Response:
     """Forward all /api/v1/issues/* requests to project-service."""
-    return await _proxy(f"/api/v1/issues/{path}", request, token_payload)
+    upstream = f"/api/v1/issues/{path}".rstrip("/") or "/api/v1/issues"
+    return await _proxy(upstream, request, token_payload)
 
 
 async def _proxy(
