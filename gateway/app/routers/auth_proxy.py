@@ -28,6 +28,15 @@ async def auth_proxy(
     return await _forward_to_auth(upstream, request, token_payload)
 
 
+@router.api_route("/users", methods=["GET", "POST", "PUT", "PATCH", "DELETE"])
+async def users_base_proxy(
+    request: Request,
+    token_payload: TokenPayload | None = Depends(verify_jwt),
+) -> Response:
+    """Forward /api/v1/users (no trailing path) to auth-service."""
+    return await _forward_to_auth("/api/v1/users", request, token_payload)
+
+
 @router.api_route(
     "/users/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"]
 )
