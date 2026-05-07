@@ -4,10 +4,13 @@ import hashlib
 import uuid
 from datetime import UTC, datetime, timedelta
 
-from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
+from app.core.exceptions import (
+    InvalidOrExpiredRefreshTokenException,
+    RevokedRefreshTokenException,
+)
 from app.repositories.token_repo import TokenRepository
 
 # ── Password Reset ─────────────────────────────────────────────────────────────
@@ -123,10 +126,7 @@ async def rotate_refresh_token(
     # Fast path: Redis miss means token expired or was already rotated
     user_id_str = await redis.get(f"auth:refresh:{old_hash}")  # type: ignore[union-attr]
     if not user_id_str:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Refresh token is invalid or has expired.",
-        )
+        raise InvalidOrExpiredRefreshTokenException()
 
     # Authoritative check: DB confirms revocation status
     repo = TokenRepository(session)
@@ -136,10 +136,7 @@ async def rotate_refresh_token(
         if db_token:
             await repo.revoke_all_for_user(db_token.user_id)
             await session.commit()
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Refresh token has been revoked.",
-        )
+        raise RevokedRefreshTokenException()
 
     # Revoke old token before issuing new one
     await repo.revoke(db_token)
