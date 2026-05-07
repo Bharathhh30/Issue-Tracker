@@ -25,7 +25,7 @@ RESET  := \033[0m
 .PHONY: install gen-keys setup-env infra-up infra-down \
         migrate migrate-auth migrate-project \
         migrate-prod migrate-prod-auth migrate-prod-project \
-        lint lint-fix test-auth test-project test clean help
+        lint lint-fix test-auth test-project test seed clean help
 
 # ============================================================
 #  install — full setup in order
@@ -170,6 +170,14 @@ test-project:
 	cd $(PROJECT_DIR) && pytest -v
 
 # ============================================================
+#  seed — populate both databases with realistic dev data
+# ============================================================
+seed:
+	@echo -e "$(YELLOW)Seeding auth_db and project_db with dev data...$(RESET)"
+	python scripts/seed_data/seed_all.py
+	@echo -e "$(GREEN)✔  Seed complete$(RESET)"
+
+# ============================================================
 #  clean
 # ============================================================
 clean:
@@ -199,6 +207,7 @@ help:
 	@echo -e "  $(GREEN)test-auth$(RESET)        pytest for auth-service"
 	@echo -e "  $(GREEN)test-project$(RESET)     pytest for project-service"
 	@echo -e "  $(GREEN)test$(RESET)             pytest for both services"
+	@echo -e "  $(GREEN)seed$(RESET)             Seed both DBs with 102 users, 8 projects, issues, comments"
 	@echo -e "  $(GREEN)clean$(RESET)            Remove __pycache__, .pytest_cache, *.pyc"
 	@echo -e "  $(GREEN)help$(RESET)             Show this message"
 	@echo -e ""

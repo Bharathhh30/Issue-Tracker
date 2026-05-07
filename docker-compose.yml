@@ -8,16 +8,8 @@ services:
     container_name: gateway
     ports:
       - "8000:8000"
-    environment:
-      - ENVIRONMENT=development
-      - AUTH_SERVICE_URL=http://auth-service:8001
-      - PROJECT_SERVICE_URL=http://project-service:8002
-      - REDIS_URL=redis://redis:6379/0
-      - REDIS_BLACKLIST_URL=redis://redis:6379/1
-      - JWT_PUBLIC_KEY=${JWT_PUBLIC_KEY}
-      - RATE_LIMIT_MAX=100
-      - RATE_LIMIT_WINDOW_SEC=60
-      - CORS_ORIGINS=http://localhost:3000,http://localhost:5173
+    env_file:
+      - ./gateway/.env
     depends_on:
       redis:
         condition: service_healthy
@@ -39,6 +31,10 @@ services:
       - "8001:8001"
     env_file:
       - ./auth-service/.env
+    environment:
+      # Override localhost URLs with Docker service names
+      - DATABASE_URL=postgresql+asyncpg://postgres:postgres@auth_db:5432/auth_db
+      - REDIS_URL=redis://redis:6379/1
     depends_on:
       auth_db:
         condition: service_healthy
@@ -53,21 +49,33 @@ services:
       - "8002:8002"
     env_file:
       - ./project-service/.env
+    environment:
+      # Override localhost URLs with Docker service names
+      - DATABASE_URL=postgresql+asyncpg://postgres:postgres@project_db:5432/project_db
+      - REDIS_URL=redis://redis:6379/2
+      - AUTH_SERVICE_URL=http://auth-service:8001
     depends_on:
       project_db:
         condition: service_healthy
       redis:
         condition: service_healthy
 
-  # --- Nginx (port 80) ---
-  nginx:
-    build: ./nginx
-    container_name: nginx
-    ports:
-      - "80:80"
+  # --- Seeder — runs once after services start, then exits ---
+  seeder:
+    build:
+      context: .
+      dockerfile: scripts/seed_data/Dockerfile
+    container_name: seeder
+    environment:
+      # Override localhost URLs with Docker service names
+      - AUTH_DATABASE_URL=postgresql+asyncpg://postgres:postgres@auth_db:5432/auth_db
+      - PROJECT_DATABASE_URL=postgresql+asyncpg://postgres:postgres@project_db:5432/project_db
     depends_on:
-      gateway:
-        condition: service_healthy
+      auth-service:
+        condition: service_started
+      project-service:
+        condition: service_started
+    restart: "no"
 
   # --- Infrastructure (mirrors docker-compose.infra.yml for full-stack) ---
   auth_db:

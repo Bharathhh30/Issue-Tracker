@@ -24,7 +24,17 @@ async def auth_proxy(
     Protected auth routes (logout, mfa/setup) require a valid token.
     Returns 502 if auth-service is unreachable.
     """
-    return await _forward_to_auth(f"/api/v1/auth/{path}", request, token_payload)
+    upstream = f"/api/v1/auth/{path}".rstrip("/") or "/api/v1/auth"
+    return await _forward_to_auth(upstream, request, token_payload)
+
+
+@router.api_route("/users", methods=["GET", "POST", "PUT", "PATCH", "DELETE"])
+async def users_base_proxy(
+    request: Request,
+    token_payload: TokenPayload | None = Depends(verify_jwt),
+) -> Response:
+    """Forward /api/v1/users (no trailing path) to auth-service."""
+    return await _forward_to_auth("/api/v1/users", request, token_payload)
 
 
 @router.api_route(
@@ -39,7 +49,8 @@ async def users_proxy(
 
     All user profile routes require authentication.
     """
-    return await _forward_to_auth(f"/api/v1/users/{path}", request, token_payload)
+    upstream = f"/api/v1/users/{path}".rstrip("/") or "/api/v1/users"
+    return await _forward_to_auth(upstream, request, token_payload)
 
 
 async def _forward_to_auth(

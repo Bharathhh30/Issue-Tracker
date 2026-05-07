@@ -25,6 +25,9 @@ ALGORITHM = "RS256"
 # Paths exempt from rate limiting — health check and JWKS must never be blocked
 RATE_LIMIT_EXEMPT_PATHS = {"/health", "/.well-known/jwks.json"}
 
+# Auth paths with tighter rate limit (brute-force protection, replaces Nginx auth_limit)
+AUTH_RATE_LIMIT_PATHS = {"/api/v1/auth/login", "/api/v1/auth/register"}
+
 
 def _extract_user_id_from_token(request: Request) -> str | None:
     """Attempt lightweight JWT decode to extract user_id for rate limit key.
@@ -58,7 +61,7 @@ def _extract_user_id_from_token(request: Request) -> str | None:
 
 
 def _get_client_ip(request: Request) -> str:
-    """Extract client IP — prefer X-Real-IP (set by Nginx) over remote addr."""
+    """Extract client IP — prefer X-Real-IP (set by ALB) over remote addr."""
     return (
         request.headers.get("X-Real-IP")
         or request.headers.get("X-Forwarded-For", "").split(",")[0].strip()
@@ -93,7 +96,12 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         identity = user_id or _get_client_ip(request)
 
         # Build Redis key and check counter
-        key = _get_window_key(identity)
+        # Auth paths use a tighter limit to prevent brute-force attacks
+        is_auth_path = request.url.path in AUTH_RATE_LIMIT_PATHS
+        limit = (
+            settings.AUTH_RATE_LIMIT_MAX if is_auth_path else settings.RATE_LIMIT_MAX
+        )
+        key = _get_window_key(f"auth:{identity}" if is_auth_path else identity)
 
         try:
             redis = await get_redis_pool()
@@ -103,7 +111,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             if current_count == 1:
                 await redis.expire(key, settings.RATE_LIMIT_WINDOW_SEC)
 
-            if current_count > settings.RATE_LIMIT_MAX:
+            if current_count > limit:
                 # Calculate time remaining in current window for Retry-After
                 ttl = await redis.ttl(key)
                 retry_after = max(ttl, 1)
