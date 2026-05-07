@@ -30,4 +30,8 @@ export const queryKeys = {
   roles: {
     list: (projectId: string) => ["roles", "list", projectId] as const,
   },
+  comments: {
+    // All comments for a specific issue (paginated)
+    list: (issueId: string) => ["comments", "list", issueId] as const,
+  },
 };
