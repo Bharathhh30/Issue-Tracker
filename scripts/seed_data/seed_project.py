@@ -27,14 +27,19 @@ sys.path.insert(0, str(AUTH_SERVICE_DIR))
 
 from dotenv import load_dotenv
 
-load_dotenv(AUTH_SERVICE_DIR / ".env", override=False)
-_auth_db_url = os.environ.get("DATABASE_URL", "")
-load_dotenv(PROJECT_SERVICE_DIR / ".env", override=True)
-_project_db_url = os.environ.get("DATABASE_URL", "")
+# Prefer explicit env vars set by Docker/seed_all.py; fall back to .env files for local dev.
+AUTH_DATABASE_URL = os.environ.get("AUTH_DATABASE_URL", "")
+PROJECT_DATABASE_URL = os.environ.get("PROJECT_DATABASE_URL", "")
 
-# Restore auth url as separate var
-AUTH_DATABASE_URL = _auth_db_url
-PROJECT_DATABASE_URL = _project_db_url
+if not AUTH_DATABASE_URL or not PROJECT_DATABASE_URL:
+    load_dotenv(AUTH_SERVICE_DIR / ".env", override=False)
+    _auth_db_url = os.environ.get("DATABASE_URL", "")
+    load_dotenv(PROJECT_SERVICE_DIR / ".env", override=True)
+    _project_db_url = os.environ.get("DATABASE_URL", "")
+    if not AUTH_DATABASE_URL:
+        AUTH_DATABASE_URL = _auth_db_url
+    if not PROJECT_DATABASE_URL:
+        PROJECT_DATABASE_URL = _project_db_url
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine

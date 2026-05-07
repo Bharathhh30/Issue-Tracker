@@ -8,17 +8,8 @@ services:
     container_name: gateway
     ports:
       - "8000:8000"
-    environment:
-      - ENVIRONMENT=development
-      - AUTH_SERVICE_URL=http://auth-service:8001
-      - PROJECT_SERVICE_URL=http://project-service:8002
-      - REDIS_URL=redis://redis:6379/0
-      - REDIS_BLACKLIST_URL=redis://redis:6379/1
-      - JWT_PUBLIC_KEY=${JWT_PUBLIC_KEY}
-      - RATE_LIMIT_MAX=100
-      - RATE_LIMIT_WINDOW_SEC=60
-      - AUTH_RATE_LIMIT_MAX=30
-      - CORS_ORIGINS=http://localhost:3000,http://localhost:5173
+    env_file:
+      - ./gateway/.env
     depends_on:
       redis:
         condition: service_healthy
@@ -40,6 +31,10 @@ services:
       - "8001:8001"
     env_file:
       - ./auth-service/.env
+    environment:
+      # Override localhost URLs with Docker service names
+      - DATABASE_URL=postgresql+asyncpg://postgres:postgres@auth_db:5432/auth_db
+      - REDIS_URL=redis://redis:6379/1
     depends_on:
       auth_db:
         condition: service_healthy
@@ -54,6 +49,11 @@ services:
       - "8002:8002"
     env_file:
       - ./project-service/.env
+    environment:
+      # Override localhost URLs with Docker service names
+      - DATABASE_URL=postgresql+asyncpg://postgres:postgres@project_db:5432/project_db
+      - REDIS_URL=redis://redis:6379/2
+      - AUTH_SERVICE_URL=http://auth-service:8001
     depends_on:
       project_db:
         condition: service_healthy

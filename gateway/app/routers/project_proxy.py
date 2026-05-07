@@ -10,6 +10,15 @@ from app.schemas.errors import BadGatewayErrorResponse
 router = APIRouter(tags=["project-proxy"])
 
 
+@router.api_route("/projects", methods=["GET", "POST", "PUT", "PATCH", "DELETE"])
+async def projects_base_proxy(
+    request: Request,
+    token_payload: TokenPayload | None = Depends(verify_jwt),
+) -> Response:
+    """Forward /api/v1/projects (no trailing path) to project-service."""
+    return await _proxy("/api/v1/projects", request, token_payload)
+
+
 @router.api_route(
     "/projects/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"]
 )
@@ -21,6 +30,15 @@ async def projects_proxy(
     """Forward all /api/v1/projects/* requests to project-service."""
     upstream = f"/api/v1/projects/{path}".rstrip("/") or "/api/v1/projects"
     return await _proxy(upstream, request, token_payload)
+
+
+@router.api_route("/issues", methods=["GET", "POST", "PUT", "PATCH", "DELETE"])
+async def issues_base_proxy(
+    request: Request,
+    token_payload: TokenPayload | None = Depends(verify_jwt),
+) -> Response:
+    """Forward /api/v1/issues (no trailing path) to project-service."""
+    return await _proxy("/api/v1/issues", request, token_payload)
 
 
 @router.api_route(

@@ -47,7 +47,14 @@ def _load(path: Path):
     return mod
 
 
+# Inject the resolved URLs as DATABASE_URL so each sub-script can read them
+# from os.environ at module load time (their normal local-dev path).
+os.environ["DATABASE_URL"] = AUTH_DB
 _auth_mod = _load(ROOT / "scripts" / "seed_data" / "seed_auth.py")
+
+os.environ["DATABASE_URL"] = PROJECT_DB
+os.environ["AUTH_DATABASE_URL"] = AUTH_DB
+os.environ["PROJECT_DATABASE_URL"] = PROJECT_DB
 _proj_mod = _load(ROOT / "scripts" / "seed_data" / "seed_project.py")
 seed_auth = _auth_mod.seed
 seed_project = _proj_mod.seed
