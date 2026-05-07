@@ -20,9 +20,8 @@ from app.schemas.auth import (
     LoginRequest,
     PasswordResetConfirmRequest,
     RegisterRequest,
-    RegisterResponse,
-    UserInTokenResponse,
 )
+from app.services.email_service import send_password_reset_email
 from app.services.jwt_handler import issue_access_token
 from app.services.password import hash_password, verify_password
 from app.services.token_service import (
@@ -38,21 +37,16 @@ from app.services.token_service import (
 async def register(
     data: RegisterRequest,
     session: AsyncSession,
-    redis: object,
-) -> tuple[RegisterResponse, str]:
-    """Register a new user account and issue tokens immediately.
+) -> None:
+    """Register a new user account.
 
     Checks email and username uniqueness, hashes the password with bcrypt,
-    persists the user, and issues an RS256 access token + refresh token pair.
+    and persists the user. No tokens are issued — the user must log in
+    explicitly after registration.
 
     Args:
         data: Validated registration request (email, password, username).
         session: Active AsyncSession.
-        redis: Active Redis client.
-
-    Returns:
-        A tuple of (RegisterResponse, raw_refresh_token). The caller (router)
-        is responsible for setting the raw refresh token as an httpOnly Secure cookie.
 
     Raises:
         409 Conflict — email or username is already registered.
@@ -65,29 +59,13 @@ async def register(
     if await repo.get_by_username(data.username):
         raise UsernameAlreadyTakenException()
 
-    user = await repo.create(
+    await repo.create(
         email=data.email,
         username=data.username,
         password_hash=hash_password(data.password),
         display_name=data.display_name,
     )
     await session.commit()
-    await session.refresh(user)
-
-    access_token = issue_access_token(
-        user_id=str(user.id),
-        email=user.email,
-        role=user.role_code,
-    )
-    raw_refresh_token = await create_refresh_token(user.id, session, redis)
-
-    return (
-        RegisterResponse(
-            access_token=access_token,
-            user=UserInTokenResponse.from_user(user),
-        ),
-        raw_refresh_token,
-    )
 
 
 async def login(
@@ -181,8 +159,9 @@ async def request_password_reset(
     """Initiate a password reset flow for the given email address.
 
     Always returns without error regardless of whether the email is registered —
-    prevents email enumeration (OWASP A07). In production the reset link would
-    be sent via email; Sprint 1 returns the raw token in development only.
+    prevents email enumeration (OWASP A07). Sends the reset link via the
+    configured email provider. In development the raw token is also returned
+    in the response body for easier testing.
 
     Args:
         email: The email address submitted by the user.
@@ -201,6 +180,8 @@ async def request_password_reset(
         return None  # caller always responds 202 — no enumeration signal
 
     raw_token = await store_password_reset_token(str(user.id), redis)
+
+    await send_password_reset_email(email, raw_token)
 
     if settings.ENVIRONMENT == "development":
         return raw_token

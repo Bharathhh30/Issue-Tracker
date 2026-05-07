@@ -73,24 +73,21 @@ def _clear_refresh_cookie(response: Response) -> None:
 )
 async def register(
     data: RegisterRequest,
-    response: Response,
     session: AsyncSession = Depends(get_db),
-    redis: Any = Depends(get_redis),
 ) -> RegisterResponse:
     """Register a new user account.
 
     Validates email format and uniqueness, enforces password strength
-    (min 10 chars, 1 uppercase, 1 digit, 1 special character), hashes
-    with bcrypt (cost 12), and issues an RS256 access token + refresh
-    token pair immediately on success.
+    (min 10 chars, 1 uppercase, 1 digit, 1 special character), and
+    hashes with bcrypt (cost 12). No tokens are issued — the user must
+    log in explicitly after registration.
 
     Raises:
         409 Conflict        — email or username already registered
         422 Unprocessable   — validation failure (weak password, bad email format)
     """
-    result, raw_refresh = await auth_service.register(data, session, redis)
-    _set_refresh_cookie(response, raw_refresh)
-    return result
+    await auth_service.register(data, session)
+    return RegisterResponse()
 
 
 @auth_router.post(

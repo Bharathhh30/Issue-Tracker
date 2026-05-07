@@ -34,13 +34,6 @@ def _validate_password_strength(v: str) -> str:
     return v
 
 
-# Hardcoded for Sprint 1 — matches platform_roles seed data exactly
-_ROLE_LABELS: dict[str, str] = {
-    "USER": "User",
-    "ADMIN": "Administrator",
-}
-
-
 class RegisterRequest(BaseModel):
     """Request body for POST /auth/register."""
 
@@ -69,44 +62,10 @@ class RegisterRequest(BaseModel):
         return _validate_password_strength(v)
 
 
-class UserInTokenResponse(BaseModel):
-    """User snapshot embedded inside RegisterResponse and LoginResponse."""
-
-    id: str
-    email: str
-    username: str
-    display_name: str | None
-    role_code: str
-    role_label: str
-
-    @classmethod
-    def from_user(cls, user: object) -> "UserInTokenResponse":
-        """Build from a User ORM instance, resolving the role label.
-
-        Args:
-            user: A User ORM object with role_code attribute.
-
-        Returns:
-            A populated UserInTokenResponse.
-        """
-        role_code: str = getattr(user, "role_code", "USER")
-        return cls(
-            id=str(getattr(user, "id")),
-            email=getattr(user, "email"),
-            username=getattr(user, "username"),
-            display_name=getattr(user, "display_name", None),
-            role_code=role_code,
-            role_label=_ROLE_LABELS.get(role_code, role_code),
-        )
-
-
 class RegisterResponse(BaseModel):
     """Response body for a successful POST /auth/register (201)."""
 
-    access_token: str
-    token_type: str = "bearer"
-    expires_in: int = 900
-    user: UserInTokenResponse
+    message: str = "Account created successfully. Please log in."
 
 
 class LoginRequest(BaseModel):

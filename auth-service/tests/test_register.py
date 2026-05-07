@@ -15,13 +15,9 @@ async def test_register_success(client):
     response = await client.post(REGISTER_URL, json=VALID_PAYLOAD)
     assert response.status_code == 201
     body = response.json()
-    assert "access_token" in body
-    assert body["token_type"] == "bearer"
-    assert "user" in body
-    assert body["user"]["email"] == VALID_PAYLOAD["email"]
-    assert body["user"]["username"] == VALID_PAYLOAD["username"]
-    assert body["user"]["role_code"] == "USER"
-    assert body["user"]["role_label"] == "User"
+    assert body["message"] == "Account created successfully. Please log in."
+    assert "access_token" not in body
+    assert "Set-Cookie" not in response.headers
 
 
 @pytest.mark.asyncio

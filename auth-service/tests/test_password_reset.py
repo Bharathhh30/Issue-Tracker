@@ -1,3 +1,5 @@
+from unittest.mock import AsyncMock, patch
+
 import pytest
 
 REGISTER_URL = "/api/v1/auth/register"
@@ -20,7 +22,13 @@ async def _register(client):
 async def test_password_reset_request_existing_email(client, monkeypatch):
     monkeypatch.setattr("app.config.settings.ENVIRONMENT", "development")
     await _register(client)
-    response = await client.post(RESET_REQUEST_URL, json={"email": VALID_USER["email"]})
+    with patch(
+        "app.services.auth_service.send_password_reset_email",
+        new_callable=AsyncMock,
+    ):
+        response = await client.post(
+            RESET_REQUEST_URL, json={"email": VALID_USER["email"]}
+        )
     assert response.status_code == 202
     body = response.json()
     assert "message" in body
@@ -40,9 +48,13 @@ async def test_password_reset_confirm_success(client, monkeypatch):
     monkeypatch.setattr("app.config.settings.ENVIRONMENT", "development")
     await _register(client)
 
-    reset_resp = await client.post(
-        RESET_REQUEST_URL, json={"email": VALID_USER["email"]}
-    )
+    with patch(
+        "app.services.auth_service.send_password_reset_email",
+        new_callable=AsyncMock,
+    ):
+        reset_resp = await client.post(
+            RESET_REQUEST_URL, json={"email": VALID_USER["email"]}
+        )
     dev_token = reset_resp.json()["dev_token"]
 
     confirm_resp = await client.post(

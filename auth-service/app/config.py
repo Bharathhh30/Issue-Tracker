@@ -32,6 +32,16 @@ class Settings(BaseSettings):
     # Fernet key for encrypting mfa_secret at rest — generate with: Fernet.generate_key().decode()
     MFA_ENCRYPTION_KEY: str = ""
 
+    # Email delivery — EMAIL_PROVIDER=smtp sends via STARTTLS SMTP
+    # Set EMAIL_PROVIDER=none to disable sending (logs reset URL to stdout instead)
+    EMAIL_PROVIDER: str = "smtp"  # "smtp" | "none"
+    EMAIL_FROM: str = "noreply@example.com"
+    FRONTEND_URL: str = "http://localhost:5173"
+    SMTP_HOST: str = "smtp.example.com"
+    SMTP_PORT: int = 587
+    SMTP_USER: str = ""
+    SMTP_PASS: str = ""
+
     @property
     def cors_origins_list(self) -> list[str]:
         """Split the comma-separated CORS_ORIGINS string into a list."""
