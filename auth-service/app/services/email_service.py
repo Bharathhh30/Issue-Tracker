@@ -25,7 +25,7 @@ async def send_password_reset_email(to_email: str, raw_token: str) -> None:
         to_email: Recipient email address.
         raw_token: The plaintext password reset token (pre-hash, single-use).
     """
-    reset_url = f"{settings.FRONTEND_URL}/auth/reset-password?token={raw_token}"
+    reset_url = f"{settings.FRONTEND_URL}/reset-password?token={raw_token}"
 
     if settings.EMAIL_PROVIDER == "none":
         logger.info(
