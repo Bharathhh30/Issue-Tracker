@@ -2,9 +2,10 @@
 
 from typing import Any
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
+from app.core.exceptions import AccessTokenInvalidException, AccessTokenRevokedException
 from app.redis.client import get_redis
 from app.services.jwt_handler import verify_token
 from app.services.token_service import is_access_token_blacklisted
@@ -34,15 +35,9 @@ async def get_current_user_id(
     try:
         payload = verify_token(credentials.credentials)
     except Exception:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid or expired token.",
-        )
+        raise AccessTokenInvalidException()
     if await is_access_token_blacklisted(payload["jti"], redis):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Token has been revoked.",
-        )
+        raise AccessTokenRevokedException()
     return str(payload["sub"])
 
 
@@ -70,13 +65,7 @@ async def get_current_token_payload(
     try:
         payload = verify_token(credentials.credentials)
     except Exception:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid or expired token.",
-        )
+        raise AccessTokenInvalidException()
     if await is_access_token_blacklisted(payload["jti"], redis):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Token has been revoked.",
-        )
+        raise AccessTokenRevokedException()
     return payload

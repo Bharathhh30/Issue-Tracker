@@ -111,4 +111,4 @@ async def test_blacklisted_token_rejected(client):
         headers={"Authorization": f"Bearer {token}"},
     )
     assert response.status_code == 401
-    assert response.json()["detail"] == "Token has been revoked."
+    assert response.json()["error"]["message"] == "Token has been revoked."

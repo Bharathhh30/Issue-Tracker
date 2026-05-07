@@ -129,6 +129,24 @@ class RevokedRefreshTokenException(AuthServiceBaseException):
         super().__init__(message="Refresh token has been revoked.")
 
 
+class AccessTokenInvalidException(AuthServiceBaseException):
+    """Raised when the Bearer JWT is missing, malformed, expired, or has an invalid signature."""
+
+    status_code = 401
+
+    def __init__(self) -> None:
+        super().__init__(message="Invalid or expired token.")
+
+
+class AccessTokenRevokedException(AuthServiceBaseException):
+    """Raised when the Bearer JWT has been blacklisted (revoked on logout)."""
+
+    status_code = 401
+
+    def __init__(self) -> None:
+        super().__init__(message="Token has been revoked.")
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # User / token subject
 # ─────────────────────────────────────────────────────────────────────────────
