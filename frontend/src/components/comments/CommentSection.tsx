@@ -1,7 +1,8 @@
 // Updated CommentSection.tsx UI
 import { useComments } from "@/hooks/useComments";
 import { useCreateComment } from "@/hooks/useCreateComment";
-import { format, parseISO } from "date-fns";
+import { CommentItem } from "./CommentItem";
+
 import { Loader2, MessageSquare, Send, User } from "lucide-react";
 import { useState } from "react";
 
@@ -17,9 +18,6 @@ const CommentSection = ({ issueId }: { issueId: string }) => {
     if (!newComment.trim()) return;
     createComment.mutate({ content: newComment });
   };
-
-  // Helper to get initials for the avatar
-  const getInitials = (name: string | null) => (name ? name.charAt(0).toUpperCase() : "?");
 
   return (
     <div className="mt-10 space-y-8 max-w-4xl">
@@ -39,28 +37,7 @@ const CommentSection = ({ issueId }: { issueId: string }) => {
         ) : data?.comments.length === 0 ? (
           <p className="text-sm text-zinc-500 italic">No discussion yet. Start the conversation!</p>
         ) : (
-          data?.comments.map((c) => (
-            <div key={c.id} className="flex gap-4 group">
-              {/* Avatar Circle */}
-              <div className="size-9 rounded-full bg-amber-100 dark:bg-amber-900/30 flex items-center justify-center text-amber-700 dark:text-amber-400 font-bold text-sm shrink-0 border border-amber-200 dark:border-amber-800">
-                {getInitials(c.author_username)}
-              </div>
-
-              <div className="flex-1 space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-                    {c.author_username ?? "Unknown User"}
-                  </span>
-                  <span className="text-[11px] text-zinc-400 font-medium">
-                    {format(parseISO(c.created_at), "MMM d, yyyy • h:mm a")}
-                  </span>
-                </div>
-                <div className="text-sm text-zinc-700 dark:text-zinc-300 leading-relaxed bg-zinc-50 dark:bg-zinc-900/50 p-3 rounded-lg rounded-tl-none border border-zinc-100 dark:border-zinc-800">
-                  {c.content}
-                </div>
-              </div>
-            </div>
-          ))
+          data?.comments.map((c) => <CommentItem key={c.id} comment={c} />)
         )}
       </div>
 
