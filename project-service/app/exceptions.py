@@ -265,3 +265,31 @@ class InvalidTagException(ProjectServiceBaseException):
             message="One or more tag IDs are invalid or do not belong to this project.",
             detail=detail,
         )
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Comment exceptions
+# ─────────────────────────────────────────────────────────────────────────────
+
+
+class CommentNotFoundException(ProjectServiceBaseException):
+    """Raised when a comment cannot be found by its UUID.
+
+    Args:
+        comment_id (str | None): UUID of the missing comment.
+    """
+
+    status_code = 404
+
+    def __init__(self, comment_id: str | None = None) -> None:
+        detail = f"comment_id={comment_id}" if comment_id else None
+        super().__init__(message="Comment not found.", detail=detail)
+
+
+class CannotEditCommentException(ProjectServiceBaseException):
+    """Raised when a user tries to edit a comment they did not author."""
+
+    status_code = 403
+
+    def __init__(self) -> None:
+        super().__init__(message="Only the comment author can edit this comment.")
