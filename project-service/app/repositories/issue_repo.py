@@ -17,6 +17,7 @@ from app.models.issue import (
     IssuePriority,
     IssueStatus,
     IssueTag,
+    Tag,
 )
 
 _UNSET: Any = object()  # sentinel to distinguish "not provided" from None
@@ -116,15 +117,17 @@ class IssueRepository:
         status_id: uuid.UUID | None = None,
         priority_id: uuid.UUID | None = None,
         assignee_id: uuid.UUID | None = None,
+        tag_ids: list[uuid.UUID] | None = None,
         search: str | None = None,
         limit: int = 20,
         offset: int = 0,
     ) -> tuple[list[Issue], int]:
         """Return (issues, total_count) with optional filters and pagination.
 
-        Filters are ANDed together. `search` does a case-insensitive LIKE on
-        title and description. Returns total matching count so the caller can
-        compute has_next without a separate call.
+        Filters are ANDed together. `tag_ids` uses ANY-match (at least one tag
+        must match). `search` is a case-insensitive LIKE on title, description,
+        and tag names. Returns total matching count so the caller can compute
+        has_next without a separate call.
         """
         try:
             base_where = [
@@ -138,10 +141,27 @@ class IssueRepository:
                 base_where.append(Issue.priority_id == priority_id)
             if assignee_id is not None:
                 base_where.append(Issue.assignee_id == assignee_id)
+            if tag_ids:
+                # ANY match: issue must have at least one of the given tags
+                tag_subq = (
+                    select(IssueTag.issue_id)
+                    .where(IssueTag.tag_id.in_(tag_ids))
+                    .correlate(Issue)
+                )
+                base_where.append(Issue.id.in_(tag_subq))
             if search is not None:
                 pattern = f"%{search}%"
+                # Subquery: issue has a tag whose name matches the search term
+                tag_name_subq = (
+                    select(IssueTag.issue_id)
+                    .join(Tag, Tag.id == IssueTag.tag_id)
+                    .where(Tag.name.ilike(pattern))
+                    .correlate(Issue)
+                )
                 base_where.append(
-                    Issue.title.ilike(pattern) | Issue.description.ilike(pattern)
+                    Issue.title.ilike(pattern)
+                    | Issue.description.ilike(pattern)
+                    | Issue.id.in_(tag_name_subq)
                 )
 
             # Total count (no limit/offset)
