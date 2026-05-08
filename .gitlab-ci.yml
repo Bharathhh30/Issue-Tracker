@@ -1,16 +1,20 @@
 # GitLab CI/CD Pipeline
+# Stages: lint → test → build → deploy
+# deploy runs on main branch only — all other stages run on every push/MR
 
 stages:
   - lint
   - test
+  - build
+  - deploy
 
-# ── Always runs — keeps pipeline alive when no service code exists yet ─
-
-pipeline:check:
-  stage: lint
-  image: alpine:latest
-  script:
-    - echo "Pipeline is running on branch $CI_COMMIT_BRANCH"
+variables:
+  ECR_REGISTRY: "261346517815.dkr.ecr.ap-south-2.amazonaws.com"
+  ECS_CLUSTER: "issue-cluster"
+  ECS_SERVICE: "auth-service-mz0d8qm0"
+  TASK_FAMILY: "auth"
+  DOCKER_DRIVER: overlay2
+  DOCKER_TLS_CERTDIR: "/certs"
 
 # ── Lint ──────────────────────────────────────────────────────────────
 
@@ -69,20 +73,182 @@ test:frontend:
     - npm install
     - echo "No frontend tests yet — add vitest command here when ready"
 
-test:backend:
+test:auth-service:
   stage: test
   image: python:3.12-slim
+  services:
+    - name: postgres:16-alpine
+      alias: postgres
+    - name: redis:7-alpine
+      alias: redis
   variables:
     PIP_CACHE_DIR: "$CI_PROJECT_DIR/.pip-cache"
+    POSTGRES_DB: auth_test
+    POSTGRES_USER: postgres
+    POSTGRES_PASSWORD: postgres
+    DATABASE_URL: "postgresql+asyncpg://postgres:postgres@postgres:5432/auth_test"
+    TEST_DATABASE_URL: "postgresql+asyncpg://postgres:postgres@postgres:5432/auth_test"
+    TEST_REDIS_URL: "redis://redis:6379/9"
+    ENVIRONMENT: "test"
+    EMAIL_PROVIDER: "none"
   cache:
-    key: pip-$CI_COMMIT_REF_SLUG
+    key: pip-auth-$CI_COMMIT_REF_SLUG
     paths:
       - .pip-cache/
     policy: pull
   rules:
     - changes:
         - auth-service/**/*
+        - shared/**/*
+  script:
+    - apt-get update -qq && apt-get install -y -qq libpq-dev gcc
+    - pip install -r auth-service/requirements.txt
+    - cd auth-service
+    - alembic upgrade head
+    - python -m pytest tests/ -v --tb=short
+
+test:project-service:
+  stage: test
+  image: python:3.12-slim
+  services:
+    - name: postgres:16-alpine
+      alias: postgres
+    - name: redis:7-alpine
+      alias: redis
+  variables:
+    PIP_CACHE_DIR: "$CI_PROJECT_DIR/.pip-cache"
+    POSTGRES_DB: project_test
+    POSTGRES_USER: postgres
+    POSTGRES_PASSWORD: postgres
+    DATABASE_URL: "postgresql+asyncpg://postgres:postgres@postgres:5432/project_test"
+    TEST_DATABASE_URL: "postgresql+asyncpg://postgres:postgres@postgres:5432/project_test"
+    TEST_REDIS_URL: "redis://redis:6379/9"
+    ENVIRONMENT: "test"
+  cache:
+    key: pip-project-$CI_COMMIT_REF_SLUG
+    paths:
+      - .pip-cache/
+    policy: pull
+  rules:
+    - changes:
         - project-service/**/*
         - shared/**/*
   script:
-    - echo "Backend tests — to be configured by backend team"
+    - apt-get update -qq && apt-get install -y -qq libpq-dev gcc
+    - pip install -r project-service/requirements.txt
+    - cd project-service
+    - alembic upgrade head
+    - python -m pytest tests/ -v --tb=short
+
+# ── Build ─────────────────────────────────────────────────────────────
+# Only runs on main — builds and pushes Docker images to ECR
+
+.build_template: &build_template
+  stage: build
+  image: docker:24
+  services:
+    - name: docker:24-dind
+      alias: docker
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+  before_script:
+    - apk add --no-cache aws-cli
+    - aws ecr get-login-password --region $AWS_REGION | docker login --username AWS --password-stdin $ECR_REGISTRY
+
+build:auth-service:
+  <<: *build_template
+  script:
+    - docker build -t $ECR_REGISTRY/auth-service:$CI_COMMIT_SHORT_SHA -t $ECR_REGISTRY/auth-service:latest auth-service/
+    - docker push $ECR_REGISTRY/auth-service:$CI_COMMIT_SHORT_SHA
+    - docker push $ECR_REGISTRY/auth-service:latest
+
+build:project-service:
+  <<: *build_template
+  script:
+    - docker build -t $ECR_REGISTRY/project-service:$CI_COMMIT_SHORT_SHA -t $ECR_REGISTRY/project-service:latest project-service/
+    - docker push $ECR_REGISTRY/project-service:$CI_COMMIT_SHORT_SHA
+    - docker push $ECR_REGISTRY/project-service:latest
+
+build:gateway:
+  <<: *build_template
+  script:
+    - docker build -t $ECR_REGISTRY/gateway:$CI_COMMIT_SHORT_SHA -t $ECR_REGISTRY/gateway:latest gateway/
+    - docker push $ECR_REGISTRY/gateway:$CI_COMMIT_SHORT_SHA
+    - docker push $ECR_REGISTRY/gateway:latest
+
+# ── Deploy ────────────────────────────────────────────────────────────
+# Runs on main only, after all build jobs succeed.
+# Strategy:
+#   1. Fetch current task definition JSON
+#   2. Update image tags for auth-service, project, gateway containers
+#   3. Register new task definition revision
+#   4. Update ECS service to use new revision → rolling deploy
+
+deploy:ecs:
+  stage: deploy
+  image: python:3.12-slim
+  needs:
+    - build:auth-service
+    - build:project-service
+    - build:gateway
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+  before_script:
+    - pip install awscli --quiet
+    - apt-get update -qq && apt-get install -y -qq jq
+    - aws configure set aws_access_key_id $AWS_ACCESS_KEY_ID
+    - aws configure set aws_secret_access_key $AWS_SECRET_ACCESS_KEY
+    - aws configure set region $AWS_REGION
+  script:
+    # Fetch current task definition and strip read-only fields
+    - |
+      TASK_DEF=$(aws ecs describe-task-definition \
+        --task-definition $TASK_FAMILY \
+        --query 'taskDefinition' \
+        --output json)
+
+    # Update image tags for the 3 app containers (leave redis unchanged)
+    - |
+      NEW_TASK_DEF=$(echo "$TASK_DEF" | jq \
+        --arg auth_img "$ECR_REGISTRY/auth-service:$CI_COMMIT_SHORT_SHA" \
+        --arg proj_img "$ECR_REGISTRY/project-service:$CI_COMMIT_SHORT_SHA" \
+        --arg gw_img   "$ECR_REGISTRY/gateway:$CI_COMMIT_SHORT_SHA" \
+        '.containerDefinitions |= map(
+          if .name == "auth-service" then .image = $auth_img
+          elif .name == "project"    then .image = $proj_img
+          elif .name == "gateway"    then .image = $gw_img
+          else . end
+        ) | {
+          family,
+          containerDefinitions,
+          volumes,
+          networkMode,
+          requiresCompatibilities,
+          cpu,
+          memory,
+          executionRoleArn,
+          taskRoleArn
+        } | with_entries(select(.value != null))')
+
+    # Register new task definition revision
+    - |
+      NEW_TASK_ARN=$(aws ecs register-task-definition \
+        --cli-input-json "$NEW_TASK_DEF" \
+        --query 'taskDefinition.taskDefinitionArn' \
+        --output text)
+      echo "New task definition: $NEW_TASK_ARN"
+
+    # Update ECS service → triggers rolling deployment
+    - |
+      aws ecs update-service \
+        --cluster $ECS_CLUSTER \
+        --service $ECS_SERVICE \
+        --task-definition "$NEW_TASK_ARN" \
+        --force-new-deployment
+
+    # Wait for service to stabilise (max 10 min)
+    - |
+      aws ecs wait services-stable \
+        --cluster $ECS_CLUSTER \
+        --services $ECS_SERVICE
+      echo "Deployment complete — service is stable."

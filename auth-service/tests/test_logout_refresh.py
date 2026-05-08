@@ -13,13 +13,21 @@ VALID_USER = {
 }
 
 
-async def _register(client):
-    return await client.post(REGISTER_URL, json=VALID_USER)
+LOGIN_URL = "/api/v1/auth/login"
+
+
+async def _register_and_login(client):
+    """Register then login — returns the login response (has access_token + refresh_token cookie)."""
+    await client.post(REGISTER_URL, json=VALID_USER)
+    return await client.post(
+        LOGIN_URL,
+        json={"email": VALID_USER["email"], "password": VALID_USER["password"]},
+    )
 
 
 @pytest.mark.asyncio
 async def test_logout_success(client):
-    reg = await _register(client)
+    reg = await _register_and_login(client)
     token = reg.json()["access_token"]
     response = await client.post(
         LOGOUT_URL,
@@ -46,7 +54,7 @@ async def test_logout_invalid_token(client):
 
 @pytest.mark.asyncio
 async def test_refresh_success(client):
-    reg = await _register(client)
+    reg = await _register_and_login(client)
     refresh_token = reg.cookies.get("refresh_token")
     client.cookies.set("refresh_token", refresh_token)
     response = await client.post(REFRESH_URL)
@@ -63,7 +71,7 @@ async def test_refresh_no_cookie(client):
 
 @pytest.mark.asyncio
 async def test_refresh_token_rotation(client):
-    reg = await _register(client)
+    reg = await _register_and_login(client)
     refresh_token = reg.cookies.get("refresh_token")
 
     client.cookies.set("refresh_token", refresh_token)
@@ -96,7 +104,7 @@ async def test_jwks_endpoint(client):
 @pytest.mark.asyncio
 async def test_blacklisted_token_rejected(client):
     """After logout, the access token must be rejected with 401 (blacklist enforced)."""
-    reg = await _register(client)
+    reg = await _register_and_login(client)
     token = reg.json()["access_token"]
 
     logout = await client.post(
