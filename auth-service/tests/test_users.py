@@ -11,9 +11,16 @@ VALID_USER = {
 }
 
 
+LOGIN_URL = "/api/v1/auth/login"
+
+
 async def _register_and_get_token(client) -> str:
-    resp = await client.post(REGISTER_URL, json=VALID_USER)
-    return resp.json()["access_token"]
+    await client.post(REGISTER_URL, json=VALID_USER)
+    login = await client.post(
+        LOGIN_URL,
+        json={"email": VALID_USER["email"], "password": VALID_USER["password"]},
+    )
+    return login.json()["access_token"]
 
 
 @pytest.mark.asyncio
