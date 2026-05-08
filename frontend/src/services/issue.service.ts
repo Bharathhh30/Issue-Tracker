@@ -1,6 +1,7 @@
 import { apiClient } from "@/lib/api-client";
 import type { DataResponse } from "@/types/api";
 import type {
+  CommentResponse,
   CreateIssuePayload,
   Issue,
   IssueFilters,
@@ -59,5 +60,16 @@ export const issueService = {
 
   async remove(issueId: string): Promise<void> {
     await apiClient.delete(`/api/v1/issues/${issueId}`);
+  },
+
+  async listComments(
+    issueId: string,
+    params?: { limit?: number; offset?: number }
+  ): Promise<PaginatedResponse<CommentResponse>> {
+    const { data } = await apiClient.get<PaginatedResponse<CommentResponse>>(
+      `/api/v1/issues/${issueId}/comments`,
+      { params }
+    );
+    return data;
   },
 };

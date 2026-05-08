@@ -33,8 +33,7 @@ export function PageLoader({ text, messages = PROJECT_MESSAGES }: PageLoaderProp
         key={index}
         text={displayText}
         className="text-sm text-muted-foreground"
-        animateOn="mount"
-        speed={40}
+        revealDelayMs={40}
       />
     </div>
   );
