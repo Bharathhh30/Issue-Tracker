@@ -64,6 +64,8 @@ security:bandit:
     - changes:
         - "**/*.py"
   script:
+    - python -m venv .venv
+    - source .venv/bin/activate
     - pip install bandit
     - bandit -r auth-service/ project-service/ gateway/
 
@@ -75,6 +77,8 @@ security:audit:backend:
     - changes:
         - "**/requirements.txt"
   script:
+    - python -m venv .venv
+    - source .venv/bin/activate
     - pip install pip-audit
     - pip-audit -r auth-service/requirements.txt
     - pip-audit -r project-service/requirements.txt
@@ -158,6 +162,8 @@ test:auth-service:
         - shared/**/*
   script:
     - apt-get update -qq && apt-get install -y -qq libpq-dev gcc
+    - python -m venv .venv
+    - source .venv/bin/activate
     - pip install -r auth-service/requirements.txt
     - cd auth-service
     - alembic upgrade head
@@ -191,6 +197,8 @@ test:project-service:
         - shared/**/*
   script:
     - apt-get update -qq && apt-get install -y -qq libpq-dev gcc
+    - python -m venv .venv
+    - source .venv/bin/activate
     - pip install -r project-service/requirements.txt
     - cd project-service
     - alembic upgrade head
