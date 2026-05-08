@@ -80,8 +80,8 @@ security:audit:backend:
     - python -m venv .venv
     - source .venv/bin/activate
     - pip install pip-audit
-    - pip-audit auth-service/pyproject.toml
-    - pip-audit project-service/pyproject.toml
+    - pip-audit -r auth-service/pyproject.toml
+    - pip-audit -r project-service/pyproject.toml
 
 security:audit:frontend:
   stage: security
