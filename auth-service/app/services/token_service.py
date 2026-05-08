@@ -1,6 +1,7 @@
 """Token lifecycle management — password reset tokens, refresh token rotation, JWT blacklist."""
 
 import hashlib
+import logging
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -12,6 +13,8 @@ from app.core.exceptions import (
     RevokedRefreshTokenException,
 )
 from app.repositories.token_repo import TokenRepository
+
+logger = logging.getLogger(__name__)
 
 # ── Password Reset ─────────────────────────────────────────────────────────────
 
@@ -134,6 +137,10 @@ async def rotate_refresh_token(
     if not db_token or db_token.revoked_at is not None:
         # Reuse of a revoked token — revoke all sessions as a precaution
         if db_token:
+            logger.warning(
+                "refresh token reuse detected — revoking all user sessions",
+                extra={"user_id": str(db_token.user_id)},
+            )
             await repo.revoke_all_for_user(db_token.user_id)
             await session.commit()
         raise RevokedRefreshTokenException()

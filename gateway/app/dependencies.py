@@ -10,6 +10,7 @@ depend on `verify_jwt` which:
 The gateway NEVER holds the private key — only the public key for verification.
 """
 
+import logging
 from dataclasses import dataclass
 
 from fastapi import Depends, HTTPException, Request, status
@@ -22,6 +23,8 @@ from app.redis.client import get_blacklist_redis
 ALGORITHM = "RS256"
 
 bearer_scheme = HTTPBearer(auto_error=False)
+
+logger = logging.getLogger("gateway.auth")
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,6 +74,7 @@ async def verify_jwt(
 
     # Protected route — token is required
     if credentials is None:
+        logger.warning("missing bearer token", extra={"path": request.url.path})
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Authentication required.",
@@ -91,6 +95,7 @@ async def verify_jwt(
     try:
         payload = jwt.decode(token, public_key, algorithms=[ALGORITHM])
     except JWTError:
+        logger.warning("jwt decode failed", extra={"path": request.url.path})
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or expired token.",
@@ -104,6 +109,7 @@ async def verify_jwt(
     jti = payload.get("jti")
 
     if not all([sub, email, role, jti]):
+        logger.warning("jwt missing required claims", extra={"path": request.url.path})
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Token is missing required claims.",
@@ -114,6 +120,10 @@ async def verify_jwt(
     blacklist_redis = await get_blacklist_redis()
     is_blacklisted = await blacklist_redis.exists(f"auth:blacklist:{jti}")
     if is_blacklisted:
+        logger.warning(
+            "blacklisted token used",
+            extra={"jti": jti, "user_id": sub, "path": request.url.path},
+        )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Token has been revoked.",

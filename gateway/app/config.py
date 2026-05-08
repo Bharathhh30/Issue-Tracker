@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     )
 
     ENVIRONMENT: str = "development"
+    LOG_LEVEL: str = "INFO"
     SERVICE_NAME: str = "gateway"
     SERVICE_PORT: int = 8000
 

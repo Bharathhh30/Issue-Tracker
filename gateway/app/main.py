@@ -1,5 +1,6 @@
 """FastAPI application factory — CORS, lifespan, router mounting, health check."""
 
+import logging
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
@@ -10,20 +11,26 @@ from fastapi.responses import JSONResponse, Response
 
 from app.clients import close_clients, get_auth_client, init_clients
 from app.config import settings
+from app.core.logging_config import setup_logging
 from app.middleware.rate_limit import RateLimitMiddleware
 from app.middleware.request_id import RequestIDMiddleware
 from app.redis.client import close_redis_pools, get_blacklist_pool, get_redis_pool
 from app.routers.auth_proxy import router as auth_router
 from app.routers.project_proxy import router as project_router
 
+logger = logging.getLogger(__name__)
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     """Manage startup and shutdown.
 
-    Startup: warm Redis pools, create httpx clients for upstream services.
+    Startup: configure logging, warm Redis pools, create httpx clients.
     Shutdown: close all connections cleanly.
     """
+    setup_logging()
+    logger.info("gateway starting", extra={"environment": settings.ENVIRONMENT})
+
     # Warm Redis pools
     await get_redis_pool()
     await get_blacklist_pool()
@@ -33,10 +40,11 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         auth_url=settings.AUTH_SERVICE_URL,
         project_url=settings.PROJECT_SERVICE_URL,
     )
-
+    logger.info("gateway ready")
     yield
 
     # Shutdown
+    logger.info("gateway shutting down")
     await close_redis_pools()
     await close_clients()
 

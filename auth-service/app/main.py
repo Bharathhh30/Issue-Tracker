@@ -1,5 +1,6 @@
 """FastAPI application factory — middleware, lifespan, and router mounting."""
 
+import logging
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
@@ -8,9 +9,12 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+import app.models  # noqa: F401 — needed for Alembic to find models
 from app.config import settings
 from app.core.exceptions import AuthServiceBaseException
+from app.core.logging_config import setup_logging
 from app.db.init_db import run_migrations
+from app.middleware.request_logging import RequestLoggingMiddleware
 from app.redis.client import close_redis_pool, get_redis_pool
 from app.routers.v1.auth import auth_router, jwks_router
 from app.routers.v1.internal import router as internal_router
@@ -18,22 +22,29 @@ from app.routers.v1.mfa import mfa_router
 from app.routers.v1.users import router as users_router
 from app.services.jwt_handler import validate_rsa_keys
 
+logger = logging.getLogger(__name__)
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     """Manage application startup and shutdown.
 
-    On startup: validates RSA keys, optionally runs Alembic migrations
-    (development only), then warms up the Redis connection pool.
+    On startup: configures logging, validates RSA keys, optionally runs Alembic
+    migrations (development only), then warms up the Redis connection pool.
     On shutdown: closes the Redis pool cleanly.
     """
+    setup_logging()
+    logger.info("auth-service starting", extra={"environment": settings.ENVIRONMENT})
+
     validate_rsa_keys()
 
     if settings.ENVIRONMENT == "development":
         await run_migrations()
 
     await get_redis_pool()
+    logger.info("auth-service ready")
     yield
+    logger.info("auth-service shutting down")
     await close_redis_pool()
 
 
@@ -54,6 +65,10 @@ async def auth_exception_handler(
     body: dict = {"error": {"message": exc.message}}
     if exc.detail:
         body["error"]["detail"] = exc.detail
+    logger.warning(
+        "auth exception",
+        extra={"status": exc.status_code, "message": exc.message},
+    )
     return JSONResponse(status_code=exc.status_code, content=body)
 
 
@@ -81,6 +96,7 @@ async def validation_error_handler(
 async def unhandled_exception_handler(
     _request: Request, exc: Exception
 ) -> JSONResponse:
+    logger.exception("unhandled exception", extra={"exc_type": type(exc).__name__})
     return JSONResponse(
         status_code=500,
         content={"error": {"message": "Internal server error."}},
@@ -94,6 +110,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.add_middleware(RequestLoggingMiddleware)
 
 # /api/v1/* — versioned public endpoints
 app.include_router(auth_router, prefix="/api/v1")

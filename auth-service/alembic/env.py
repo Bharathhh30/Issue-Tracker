@@ -31,7 +31,7 @@ def get_url() -> str:
     """Resolve DATABASE_URL from .env file."""
     return os.environ.get(
         "DATABASE_URL",
-        "postgresql+asyncpg://postgres:postgres@localhost:5440/auth_db",
+        "postgresql+asyncpg://auth_app:auth_db_password@localhost:5433/auth_db",
     )
 
 

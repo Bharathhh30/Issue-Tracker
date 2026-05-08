@@ -1,13 +1,7 @@
 import uuid
 from dataclasses import dataclass
 
-from fastapi import Depends, HTTPException, status
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from jose import JWTError, jwt
-
-from app.config import Settings, get_settings
-
-_bearer_scheme = HTTPBearer(auto_error=False)
+from fastapi import HTTPException, Request, status
 
 
 @dataclass(frozen=True, slots=True)
@@ -15,46 +9,27 @@ class CurrentUser:
     id: uuid.UUID
 
 
-async def get_current_user(
-    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer_scheme),
-    settings: Settings = Depends(get_settings),
-) -> CurrentUser:
-    if credentials is None:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Authentication required.",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-    token = credentials.credentials
-    try:
-        payload = jwt.decode(
-            token,
-            settings.JWT_PUBLIC_KEY,
-            algorithms=[settings.JWT_ALGORITHM],
-        )
-    except JWTError:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid or expired token.",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
+async def get_current_user(request: Request) -> CurrentUser:
+    """Extract the authenticated user from the X-User-ID header.
 
-    sub = payload.get("sub")
+    The API Gateway validates the JWT and injects this header before
+    forwarding requests to the project-service. This service must never
+    be reachable without going through the gateway.
+    """
+    user_id_header = request.headers.get("X-User-ID")
 
-    if not sub:
+    if not user_id_header:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Token payload incomplete.",
-            headers={"WWW-Authenticate": "Bearer"},
+            detail="Missing user identity header.",
         )
 
     try:
-        parsed_id = uuid.UUID(sub)
+        parsed_id = uuid.UUID(user_id_header)
     except ValueError:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid user ID in token.",
-            headers={"WWW-Authenticate": "Bearer"},
+            detail="Invalid user ID in identity header.",
         )
 
     return CurrentUser(id=parsed_id)
