@@ -84,4 +84,14 @@ export interface IssueFilters {
   offset?: number;
 }
 
+export interface CommentResponse {
+  id: string;
+  issue_id: string;
+  author_id: string;
+  author_username: string | null;
+  content: string;
+  created_at: string;
+  updated_at: string;
+}
+
 export type { PaginatedResponse };

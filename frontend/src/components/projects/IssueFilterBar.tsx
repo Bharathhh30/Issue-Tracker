@@ -12,7 +12,7 @@ import { useIssuePriorities } from "@/hooks/useIssuePriorities";
 import { useIssueStatuses } from "@/hooks/useIssueStatuses";
 import { useProjectTags } from "@/hooks/useProjectTags";
 import type { IssueFilters } from "@/types/issue";
-import type { UserListItem } from "@/types/project";
+import type { ProjectMember, UserListItem } from "@/types/project";
 import { Check, ChevronDown, Search, Tag, X } from "lucide-react";
 
 const ALL = "__all__";
@@ -22,7 +22,7 @@ interface IssueFilterBarProps {
   search: string;
   onFiltersChange: (f: Omit<IssueFilters, "search" | "limit" | "offset">) => void;
   onSearchChange: (s: string) => void;
-  projectMembers?: Array<{ user_id: string; [key: string]: unknown }>;
+  projectMembers?: ProjectMember[];
   userMap?: Map<string, UserListItem>;
 }
 
