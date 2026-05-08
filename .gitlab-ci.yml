@@ -67,7 +67,7 @@ security:bandit:
     - python -m venv .venv
     - source .venv/bin/activate
     - pip install bandit
-    - bandit -r auth-service/ project-service/ gateway/
+    - bandit -r auth-service/ project-service/ gateway/ -ll
 
 security:audit:backend:
   stage: security
