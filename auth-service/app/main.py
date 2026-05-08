@@ -105,3 +105,8 @@ app.include_router(internal_router)
 
 # /.well-known/jwks.json — consumed by Gateway and project-service for RS256 verification
 app.include_router(jwks_router)
+
+
+@app.get("/health", tags=["meta"])
+async def health() -> dict:
+    return {"status": "healthy", "service": "auth-service"}
