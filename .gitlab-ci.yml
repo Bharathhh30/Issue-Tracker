@@ -75,13 +75,13 @@ security:audit:backend:
   rules:
     - if: $CI_COMMIT_BRANCH == "feat/ci-pipeline-manya"
     - changes:
-        - "**/pyproject.toml"
+        - "**/requirements.txt"
   script:
     - python -m venv .venv
     - source .venv/bin/activate
     - pip install pip-audit
-    - pip-audit -r auth-service/pyproject.toml
-    - pip-audit -r project-service/pyproject.toml
+    - pip-audit -r auth-service/requirements.txt
+    - pip-audit -r project-service/requirements.txt
 
 security:audit:frontend:
   stage: security
