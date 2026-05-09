@@ -1,0 +1,36 @@
+# Local dev context — never pushed to remote
+context/
+
+# VS Code agents config
+.vscode/agents/
+
+# GitHub copilot instructions
+.github/
+
+auth-service-old/
+
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+node_modules/
+
+# Test artifacts
+.coverage
+.pytest_cache/
+htmlcov/
+
+# Tool caches
+.ruff_cache/
+.mypy_cache/
+
+# Build artifacts
+*.egg-info/
+dist/
+build/
+
+# Keys — should never be committed
+*.pem
+*.key
+

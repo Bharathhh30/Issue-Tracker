@@ -1,0 +1,15 @@
+#!/usr/bin/env sh
+
+# Check pre-commit Python tool is installed
+if ! command -v pre-commit > /dev/null 2>&1; then
+  echo ""
+  echo "❌  pre-commit tool not found."
+  echo "    This is a Python tool separate from Husky."
+  echo ""
+  echo "    Fix: run this command then try committing again:"
+  echo "    pip install pre-commit"
+  echo ""
+  exit 1
+fi
+
+pre-commit run --hook-stage pre-commit

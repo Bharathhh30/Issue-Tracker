@@ -1,0 +1,17 @@
+repos:
+  # ── Backend: Python linting + formatting ──────────────────────────
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.11.8
+    hooks:
+      - id: ruff
+      - id: ruff-format
+
+  # ── Frontend: TS/JS linting + formatting ──────────────────────────
+  - repo: local
+    hooks:
+      - id: biome-check
+        name: Biome lint + format (frontend)
+        language: system
+        entry: npx biome check --write --config-path frontend/biome.json
+        files: ^frontend/src/.*\.[jt]sx?$|^frontend/src/.*\.css$
+        pass_filenames: true
