@@ -383,7 +383,7 @@ const ProjectDetailPage = () => {
               </div>
             </div>
 
-            {project && (
+            {isProjectManager && (
               <div className="flex items-center gap-2">
                 <Button
                   onClick={() => setEditDialogOpen(true)}
@@ -899,6 +899,7 @@ const ProjectDetailPage = () => {
                 projectId={projectId}
                 members={projectMembers ?? []}
                 userMap={userMap}
+                readOnly={!isProjectManager}
                 onAssigneeChange={(issueId, assigneeId) =>
                   updateAssigneeMutation.mutate({ issueId, assigneeId })
                 }
@@ -909,6 +910,7 @@ const ProjectDetailPage = () => {
           <TabsContent value="kanban">
             <CustomKanban
               projectId={projectId || ""}
+              readOnly={!canWriteIssues}
               onStatusChange={(issueId, statusId) =>
                 updateStatusMutation.mutate({ issueId, statusId })
               }

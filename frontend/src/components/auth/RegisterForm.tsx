@@ -14,12 +14,14 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 
 const RegisterForm = () => {
   const { register: registerUser, isLoading, error, fieldErrors } = useRegister();
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const location = useLocation();
+  const redirectMessage = (location.state as { errorMessage?: string } | null)?.errorMessage;
 
   const form = useForm<RegisterFormValues>({
     resolver: zodResolver(registerSchema),
@@ -45,6 +47,11 @@ const RegisterForm = () => {
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+        {redirectMessage && (
+          <div className="p-3 rounded-md bg-amber-500/10 border border-amber-500/30 text-center">
+            <p className="text-sm text-amber-400 font-medium">{redirectMessage}</p>
+          </div>
+        )}
         {error && (
           <div className="p-3 rounded-md bg-destructive/10 border border-destructive/20 text-center">
             <p className="text-sm text-destructive font-medium">{error}</p>
