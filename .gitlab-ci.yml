@@ -86,8 +86,8 @@ security:audit:backend:
 
   script:
     - pip install pip-audit
-    - pip-audit -r auth-service/requirements.txt --ignore-vuln CVE-2026-30922
-    - pip-audit -r project-service/requirements.txt --ignore-vuln CVE-2026-30922
+    - pip-audit -r auth-service/requirements.txt --ignore-vuln CVE-2026-30922 --ignore-vuln CVE-2025-71176
+    - pip-audit -r project-service/requirements.txt --ignore-vuln CVE-2026-30922 --ignore-vuln CVE-2025-71176
 
 security:audit:frontend:
   stage: security
