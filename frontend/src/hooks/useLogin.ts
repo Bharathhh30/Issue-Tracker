@@ -42,7 +42,12 @@ export const useLogin = () => {
     } catch (err) {
       const status = getApiStatus(err);
       const message = getApiError(err, "Login failed. Please try again.");
-      if (status === 401 || status === 422) {
+      if (status === 404) {
+        // Email not registered — redirect to register with a pre-filled notice
+        navigate("/register", {
+          state: { errorMessage: "This email is not registered. Please sign up to continue." },
+        });
+      } else if (status === 401 || status === 422) {
         setFieldErrors({ password: "Invalid email or password" });
       } else {
         setError(message);
