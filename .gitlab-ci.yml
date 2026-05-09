@@ -77,11 +77,11 @@ security:audit:backend:
   image: python:3.12-slim
 
   rules:
-  - if: '$CI_COMMIT_BRANCH == "feat/ci-pipeline-manya"'
-    changes:
-      - "**/requirements.txt"
-      - "**/pyproject.toml"
-      - ".gitlab-ci.yml"
+    - if: '$CI_COMMIT_BRANCH == "feat/ci-pipeline-manya"'
+    - changes:
+        - "**/requirements.txt"
+        - "**/pyproject.toml"
+        - ".gitlab-ci.yml"
 
   before_script:
     - apt-get update -qq
