@@ -62,7 +62,6 @@ security:bandit:
   stage: security
   image: python:3.12-slim
   rules:
-    - if: $CI_COMMIT_BRANCH == "feat/ci-pipeline-manya"
     - changes:
         - "**/*.py"
         - .gitlab-ci.yml
@@ -77,7 +76,6 @@ security:audit:backend:
   image: python:3.12-slim
 
   rules:
-    - if: '$CI_COMMIT_BRANCH == "feat/ci-pipeline-manya"'
     - changes:
         - "**/requirements.txt"
         - "**/pyproject.toml"
@@ -97,7 +95,6 @@ security:audit:frontend:
   stage: security
   image: node:20-alpine
   rules:
-    - if: $CI_COMMIT_BRANCH == "feat/ci-pipeline-manya"
     - changes:
         - "frontend/package-lock.json"
         - ".gitlab-ci.yml"
