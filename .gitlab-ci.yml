@@ -72,14 +72,19 @@ security:bandit:
 security:audit:backend:
   stage: security
   image: python:3.12-slim
+
   rules:
-    - if: $CI_COMMIT_BRANCH == "feat/ci-pipeline-manya"
-    - changes:
-        - "**/pyproject.toml"
-        - "**/requirements.txt"
+  - if: '$CI_COMMIT_BRANCH == "feat/ci-pipeline-manya"'
+    changes:
+      - "**/requirements.txt"
+      - "**/pyproject.toml"
+
+  before_script:
+    - apt-get update -qq
+    - apt-get install -y -qq gcc libpq-dev
+    - pip install --upgrade pip setuptools wheel
+
   script:
-    - python -m venv .venv
-    - source .venv/bin/activate
     - pip install pip-audit
     - pip-audit -r auth-service/requirements.txt --ignore-vuln CVE-2026-30922
     - pip-audit -r project-service/requirements.txt --ignore-vuln CVE-2026-30922
