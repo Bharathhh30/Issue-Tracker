@@ -10,6 +10,7 @@ interface AssigneeKanbanProps {
   members: ProjectMember[];
   userMap: Map<string, UserListItem>;
   onAssigneeChange: (issueId: string, newAssigneeId: string | null) => void;
+  readOnly?: boolean;
 }
 
 export const AssigneeKanban = ({
@@ -17,6 +18,7 @@ export const AssigneeKanban = ({
   members,
   userMap,
   onAssigneeChange,
+  readOnly = false,
 }: AssigneeKanbanProps) => {
   const { data: issuesResponse, isLoading } = useIssues(projectId);
   // optimistic overrides: issueId -> assigneeId (null = unassigned)
@@ -53,6 +55,7 @@ export const AssigneeKanban = ({
         color="bg-zinc-400"
         issues={unassignedIssues}
         onDrop={handleDrop}
+        readOnly={readOnly}
       />
       {/* One column per member */}
       {members.map((member) => {
@@ -71,6 +74,7 @@ export const AssigneeKanban = ({
             color="bg-amber-500"
             issues={memberIssues}
             onDrop={handleDrop}
+            readOnly={readOnly}
           />
         );
       })}
@@ -85,6 +89,7 @@ interface AssigneeColumnProps {
   color: string;
   issues: IssueListItem[];
   onDrop: (issueId: string, newAssigneeId: string | null) => void;
+  readOnly?: boolean;
 }
 
 const AssigneeColumn = ({
@@ -94,21 +99,25 @@ const AssigneeColumn = ({
   color,
   issues,
   onDrop,
+  readOnly = false,
 }: AssigneeColumnProps) => {
   const [isDragOver, setIsDragOver] = useState(false);
 
   const handleDragOver = (e: DragEvent<HTMLDivElement>) => {
+    if (readOnly) return;
     e.preventDefault();
     setIsDragOver(true);
   };
 
   const handleDragLeave = (e: DragEvent<HTMLDivElement>) => {
+    if (readOnly) return;
     if (!e.currentTarget.contains(e.relatedTarget as Node)) {
       setIsDragOver(false);
     }
   };
 
   const handleDrop = (e: DragEvent<HTMLDivElement>) => {
+    if (readOnly) return;
     e.preventDefault();
     setIsDragOver(false);
     const issueId = e.dataTransfer.getData("issueId");
@@ -140,7 +149,7 @@ const AssigneeColumn = ({
       <div className="flex flex-col gap-2 flex-1">
         <AnimatePresence initial={false}>
           {issues.map((issue) => (
-            <AssigneeCard key={issue.id} issue={issue} />
+            <AssigneeCard key={issue.id} issue={issue} readOnly={readOnly} />
           ))}
         </AnimatePresence>
       </div>
@@ -148,8 +157,15 @@ const AssigneeColumn = ({
   );
 };
 
-const AssigneeCard = ({ issue }: { issue: IssueListItem }) => {
+const AssigneeCard = ({
+  issue,
+  readOnly = false,
+}: { issue: IssueListItem; readOnly?: boolean }) => {
   const handleDragStart = (e: DragEvent<HTMLDivElement>) => {
+    if (readOnly) {
+      e.preventDefault();
+      return;
+    }
     e.dataTransfer.setData("issueId", issue.id);
     e.dataTransfer.effectAllowed = "move";
   };
@@ -163,9 +179,11 @@ const AssigneeCard = ({ issue }: { issue: IssueListItem }) => {
       transition={{ duration: 0.15 }}
     >
       <div
-        draggable
+        draggable={!readOnly}
         onDragStart={handleDragStart}
-        className="rounded-md border border-border bg-card p-3 shadow-sm cursor-grab active:cursor-grabbing hover:shadow-md transition-shadow"
+        className={`rounded-md border border-border bg-card p-3 shadow-sm hover:shadow-md transition-shadow ${
+          readOnly ? "cursor-default" : "cursor-grab active:cursor-grabbing"
+        }`}
       >
         <div className="flex items-start gap-2">
           <span

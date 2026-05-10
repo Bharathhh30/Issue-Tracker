@@ -113,16 +113,29 @@ apiClient.interceptors.response.use(
 
 /**
  * Extracts a human-readable error message from an API error.
- * FastAPI returns { detail: string | { msg: string }[] } on errors.
+ * Handles two response shapes:
+ *   - FastAPI validation: { detail: string | { msg: string }[] }
+ *   - Auth-service domain errors: { error: { message: string } }
  */
 export function getApiError(err: unknown, fallback: string): string {
   if (err && typeof err === "object" && "response" in err) {
     const response = (err as { response?: { data?: unknown } }).response;
     const data = response?.data;
-    if (data && typeof data === "object" && "detail" in data) {
-      const detail = (data as { detail: unknown }).detail;
-      if (typeof detail === "string") return detail;
-      if (Array.isArray(detail) && detail[0]?.msg) return detail[0].msg;
+    if (data && typeof data === "object") {
+      // FastAPI format: { detail: string | [{msg: string}] }
+      if ("detail" in data) {
+        const detail = (data as { detail: unknown }).detail;
+        if (typeof detail === "string") return detail;
+        if (Array.isArray(detail) && detail[0]?.msg) return detail[0].msg;
+      }
+      // Auth-service format: { error: { message: string } }
+      if ("error" in data) {
+        const errorObj = (data as { error: unknown }).error;
+        if (errorObj && typeof errorObj === "object" && "message" in errorObj) {
+          const msg = (errorObj as { message: unknown }).message;
+          if (typeof msg === "string") return msg;
+        }
+      }
     }
   }
   if (err instanceof Error) return err.message;
