@@ -13,7 +13,6 @@ variables:
   ECR_REGISTRY: "261346517815.dkr.ecr.ap-south-2.amazonaws.com"
   ECS_CLUSTER: "issue-cluster"
   ECS_SERVICE: "auth-service-mz0d8qm0"
-  TASK_FAMILY: "auth"
   DOCKER_DRIVER: overlay2
   DOCKER_TLS_CERTDIR: "/certs"
 
@@ -227,7 +226,10 @@ test:project-service:
   rules:
     - if: $CI_COMMIT_BRANCH == "main"
   before_script:
-    - apk add --no-cache aws-cli
+    - apk add --no-cache curl unzip
+    - curl -sSL "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o awscliv2.zip
+    - unzip -q awscliv2.zip
+    - ./aws/install --bin-dir /usr/local/bin --install-dir /usr/local/aws-cli
     - aws ecr get-login-password --region $AWS_REGION | docker login --username AWS --password-stdin $ECR_REGISTRY
 
 build:auth-service:
@@ -269,56 +271,19 @@ deploy:ecs:
   rules:
     - if: $CI_COMMIT_BRANCH == "main"
   before_script:
-    - pip install awscli --quiet
-    - apt-get update -qq && apt-get install -y -qq jq
+    - apt-get update -qq && apt-get install -y -qq curl unzip
+    - curl -sSL "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o awscliv2.zip
+    - unzip -q awscliv2.zip
+    - ./aws/install --bin-dir /usr/local/bin --install-dir /usr/local/aws-cli
     - aws configure set aws_access_key_id $AWS_ACCESS_KEY_ID
     - aws configure set aws_secret_access_key $AWS_SECRET_ACCESS_KEY
     - aws configure set region $AWS_REGION
   script:
-    # Fetch current task definition and strip read-only fields
-    - |
-      TASK_DEF=$(aws ecs describe-task-definition \
-        --task-definition $TASK_FAMILY \
-        --query 'taskDefinition' \
-        --output json)
-
-    # Update image tags for the 3 app containers (leave redis unchanged)
-    - |
-      NEW_TASK_DEF=$(echo "$TASK_DEF" | jq \
-        --arg auth_img "$ECR_REGISTRY/auth-service:$CI_COMMIT_SHORT_SHA" \
-        --arg proj_img "$ECR_REGISTRY/project-service:$CI_COMMIT_SHORT_SHA" \
-        --arg gw_img   "$ECR_REGISTRY/gateway:$CI_COMMIT_SHORT_SHA" \
-        '.containerDefinitions |= map(
-          if .name == "auth-service" then .image = $auth_img
-          elif .name == "project"    then .image = $proj_img
-          elif .name == "gateway"    then .image = $gw_img
-          else . end
-        ) | {
-          family,
-          containerDefinitions,
-          volumes,
-          networkMode,
-          requiresCompatibilities,
-          cpu,
-          memory,
-          executionRoleArn,
-          taskRoleArn
-        } | with_entries(select(.value != null))')
-
-    # Register new task definition revision
-    - |
-      NEW_TASK_ARN=$(aws ecs register-task-definition \
-        --cli-input-json "$NEW_TASK_DEF" \
-        --query 'taskDefinition.taskDefinitionArn' \
-        --output text)
-      echo "New task definition: $NEW_TASK_ARN"
-
-    # Update ECS service → triggers rolling deployment
+    # Force ECS to pull the new :latest images and restart tasks
     - |
       aws ecs update-service \
         --cluster $ECS_CLUSTER \
         --service $ECS_SERVICE \
-        --task-definition "$NEW_TASK_ARN" \
         --force-new-deployment
 
     # Wait for service to stabilise (max 10 min)
