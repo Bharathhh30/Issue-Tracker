@@ -275,6 +275,30 @@ build:gateway:
         --cache=true
         --cache-repo="${ECR_REGISTRY}/gateway/cache"
 
+build:frontend:
+  stage: build
+  image: node:20-alpine
+
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+
+  before_script:
+    - npm install -g vercel
+
+  script:
+    - cd frontend
+
+    # Pull Vercel config
+    - vercel pull --yes --environment=production --token=$VERCEL_TOKEN
+
+    # Build frontend
+    - vercel build --prod --token=$VERCEL_TOKEN
+
+  artifacts:
+    paths:
+      - frontend/.vercel/output
+    expire_in: 1 day
+
 # ── Deploy ────────────────────────────────────────────────────────────
 # Runs on main only, after all build jobs succeed.
 # Strategy:
@@ -316,3 +340,22 @@ deploy:ecs:
       done
       [ "$STATUS" != "COMPLETED" ] && echo "ERROR: Timed out waiting for deployment to stabilize." && exit 1
     - echo "Deployment complete — service is stable."
+
+deploy:frontend:
+  stage: deploy
+  image: node:20-alpine
+
+  needs:
+    - build:frontend
+
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+
+  before_script:
+    - npm install -g vercel
+
+  script:
+    - cd frontend
+
+    # Deploy prebuilt artifact
+    - vercel deploy --prebuilt --prod --token=$VERCEL_TOKEN
