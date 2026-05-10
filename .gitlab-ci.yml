@@ -224,7 +224,7 @@ test:project-service:
     name: gcr.io/kaniko-project/executor:v1.23.2-debug
     entrypoint: [""]
   rules:
-    - if: $CI_COMMIT_BRANCH == "dev"
+    - if: $CI_COMMIT_BRANCH == "main"
   before_script:
     - mkdir -p /kaniko/.docker
     - >-
@@ -281,7 +281,7 @@ deploy:ecs:
     - build:project-service
     - build:gateway
   rules:
-    - if: $CI_COMMIT_BRANCH == "dev"
+    - if: $CI_COMMIT_BRANCH == "main"
   script:
     - echo "Forcing new deployment to pull latest images..."
     - >-
