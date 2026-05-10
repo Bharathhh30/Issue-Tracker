@@ -67,7 +67,7 @@ async def auth_exception_handler(
         body["error"]["detail"] = exc.detail
     logger.warning(
         "auth exception",
-        extra={"status": exc.status_code, "message": exc.message},
+        extra={"status": exc.status_code, "exc_message": exc.message},
     )
     return JSONResponse(status_code=exc.status_code, content=body)
 
