@@ -1,13 +1,10 @@
 import uuid
 from dataclasses import dataclass
 
-from fastapi import Depends, HTTPException, status
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from fastapi import Depends, HTTPException, Request, status
 from jose import JWTError, jwt
 
 from app.config import Settings, get_settings
-
-_bearer_scheme = HTTPBearer(auto_error=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -16,16 +13,23 @@ class CurrentUser:
 
 
 async def get_current_user(
-    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer_scheme),
+    request: Request,
     settings: Settings = Depends(get_settings),
 ) -> CurrentUser:
-    if credentials is None:
+    """Authenticate the request via a Bearer JWT token.
+
+    Validates the RS256-signed JWT using the service's public key and
+    extracts the user ID from the ``sub`` claim.
+    """
+    auth_header = request.headers.get("Authorization", "")
+    if not auth_header.startswith("Bearer "):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Authentication required.",
-            headers={"WWW-Authenticate": "Bearer"},
+            detail="Missing or invalid Authorization header.",
         )
-    token = credentials.credentials
+
+    token = auth_header[len("Bearer ") :]
+
     try:
         payload = jwt.decode(
             token,
@@ -36,25 +40,21 @@ async def get_current_user(
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or expired token.",
-            headers={"WWW-Authenticate": "Bearer"},
         )
 
     sub = payload.get("sub")
-
     if not sub:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Token payload incomplete.",
-            headers={"WWW-Authenticate": "Bearer"},
+            detail="Token missing subject claim.",
         )
 
     try:
-        parsed_id = uuid.UUID(sub)
+        user_id = uuid.UUID(sub)
     except ValueError:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid user ID in token.",
-            headers={"WWW-Authenticate": "Bearer"},
+            detail="Invalid user ID in token subject.",
         )
 
-    return CurrentUser(id=parsed_id)
+    return CurrentUser(id=user_id)

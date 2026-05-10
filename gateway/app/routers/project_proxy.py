@@ -1,5 +1,7 @@
 """Proxy router — forwards /api/v1/projects/* and /api/v1/issues/* to project-service:8002."""
 
+import logging
+
 import httpx
 from fastapi import APIRouter, Depends, Request, Response
 
@@ -8,6 +10,8 @@ from app.dependencies import TokenPayload, verify_jwt
 from app.schemas.errors import BadGatewayErrorResponse
 
 router = APIRouter(tags=["project-proxy"])
+
+logger = logging.getLogger("gateway.project_proxy")
 
 
 @router.api_route("/projects", methods=["GET", "POST", "PUT", "PATCH", "DELETE"])
@@ -76,6 +80,10 @@ async def _proxy(
 
     body = await request.body()
 
+    # Same cookie-jar isolation fix as auth_proxy — clear accumulated cookies
+    # before every upstream request to prevent cross-user session leakage.
+    client.cookies.clear()
+
     try:
         upstream_response = await client.request(
             method=request.method,
@@ -84,6 +92,10 @@ async def _proxy(
             content=body,
         )
     except httpx.ConnectError:
+        logger.error(
+            "project-service unreachable",
+            extra={"upstream": "project-service", "path": url_path},
+        )
         error = BadGatewayErrorResponse()
         return Response(
             content=error.model_dump_json(),

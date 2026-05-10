@@ -8,6 +8,7 @@ Strategy:
 - /health is always exempt
 """
 
+import logging
 import time
 from collections.abc import Callable
 from typing import Any
@@ -21,6 +22,8 @@ from app.config import settings
 from app.redis.client import get_redis_pool
 
 ALGORITHM = "RS256"
+
+logger = logging.getLogger("gateway.rate_limit")
 
 # Paths exempt from rate limiting — health check and JWKS must never be blocked
 RATE_LIMIT_EXEMPT_PATHS = {"/health", "/.well-known/jwks.json"}
@@ -116,6 +119,17 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
                 ttl = await redis.ttl(key)
                 retry_after = max(ttl, 1)
 
+                logger.warning(
+                    "rate limit exceeded",
+                    extra={
+                        "identity": identity,
+                        "path": request.url.path,
+                        "count": current_count,
+                        "limit": limit,
+                        "retry_after": retry_after,
+                    },
+                )
+
                 return JSONResponse(
                     status_code=429,
                     content={
@@ -128,7 +142,10 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         except Exception:
             # If Redis is down, fail open — allow the request through
             # rather than blocking all traffic
-            pass
+            logger.error(
+                "rate limit redis error — failing open",
+                extra={"path": request.url.path},
+            )
 
         response = await call_next(request)
 

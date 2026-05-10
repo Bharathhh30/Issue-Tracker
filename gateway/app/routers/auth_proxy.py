@@ -1,5 +1,7 @@
 """Proxy router — forwards /api/v1/auth/* and /api/v1/users/* to auth-service:8001."""
 
+import logging
+
 import httpx
 from fastapi import APIRouter, Depends, Request, Response
 
@@ -8,6 +10,8 @@ from app.dependencies import TokenPayload, verify_jwt
 from app.schemas.errors import BadGatewayErrorResponse
 
 router = APIRouter(tags=["auth-proxy"])
+
+logger = logging.getLogger("gateway.auth_proxy")
 
 
 @router.api_route(
@@ -76,6 +80,13 @@ async def _forward_to_auth(
 
     body = await request.body()
 
+    # The client is shared across all requests. httpx automatically accumulates
+    # Set-Cookie headers from upstream responses into client.cookies and resends
+    # them on the next request — leaking one user's session to another user.
+    # Clear the jar before every request so only the caller's own Cookie header
+    # (already captured in `headers` above) is forwarded to auth-service.
+    client.cookies.clear()
+
     try:
         upstream_response = await client.request(
             method=request.method,
@@ -84,6 +95,10 @@ async def _forward_to_auth(
             content=body,
         )
     except httpx.ConnectError:
+        logger.error(
+            "auth-service unreachable",
+            extra={"upstream": "auth-service", "path": url_path},
+        )
         error = BadGatewayErrorResponse()
         return Response(
             content=error.model_dump_json(),
