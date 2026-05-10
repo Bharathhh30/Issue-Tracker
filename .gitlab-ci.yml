@@ -227,8 +227,20 @@ test:project-service:
     - if: $CI_COMMIT_BRANCH == "main"
   before_script:
     - mkdir -p /kaniko/.docker
-    - >-
-      echo "{\"credHelpers\":{\"${ECR_REGISTRY}\":\"ecr-login\"}}" > /kaniko/.docker/config.json
+    - |
+      cat > /kaniko/.docker/config.json <<EOF
+      {
+        "auths": {
+          "https://index.docker.io/v1/": {
+            "username": "${DOCKERHUB_USERNAME}",
+            "password": "${DOCKERHUB_TOKEN}"
+          }
+        },
+        "credHelpers": {
+          "${ECR_REGISTRY}": "ecr-login"
+        }
+      }
+      EOF
 
 build:auth-service:
   <<: *build_template
