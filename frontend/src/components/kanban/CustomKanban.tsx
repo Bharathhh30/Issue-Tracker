@@ -9,6 +9,7 @@ import { type DragEvent, useState } from "react";
 interface KanbanProps {
   projectId: string;
   onStatusChange: (issueId: string, newStatusId: string) => void;
+  readOnly?: boolean;
 }
 
 const STATUS_COLORS: Record<string, string> = {
@@ -19,7 +20,7 @@ const STATUS_COLORS: Record<string, string> = {
   DONE: "text-emerald-400",
 };
 
-export const CustomKanban = ({ projectId, onStatusChange }: KanbanProps) => {
+export const CustomKanban = ({ projectId, onStatusChange, readOnly = false }: KanbanProps) => {
   const { data: issuesResponse, isLoading: issuesLoading } = useIssues(projectId);
   const { data: statuses = [], isLoading: statusesLoading } = useQuery({
     queryKey: ["issues", "statuses"],
@@ -51,7 +52,15 @@ export const CustomKanban = ({ projectId, onStatusChange }: KanbanProps) => {
         const columnIssues = issues
           .filter((i) => getEffectiveCode(i) === status.code)
           .sort((a, b) => a.priority.sort_order - b.priority.sort_order);
-        return <Column key={status.id} status={status} issues={columnIssues} onDrop={handleDrop} />;
+        return (
+          <Column
+            key={status.id}
+            status={status}
+            issues={columnIssues}
+            onDrop={handleDrop}
+            readOnly={readOnly}
+          />
+        );
       })}
     </div>
   );
@@ -61,24 +70,28 @@ interface ColumnProps {
   status: IssueStatusLookup;
   issues: IssueListItem[];
   onDrop: (issueId: string, targetStatus: IssueStatusLookup) => void;
+  readOnly?: boolean;
 }
 
-const Column = ({ status, issues, onDrop }: ColumnProps) => {
+const Column = ({ status, issues, onDrop, readOnly = false }: ColumnProps) => {
   const [isDragOver, setIsDragOver] = useState(false);
   const headingColor = STATUS_COLORS[status.code] ?? "text-muted-foreground";
 
   const handleDragOver = (e: DragEvent<HTMLDivElement>) => {
+    if (readOnly) return;
     e.preventDefault();
     setIsDragOver(true);
   };
 
   const handleDragLeave = (e: DragEvent<HTMLDivElement>) => {
+    if (readOnly) return;
     if (!e.currentTarget.contains(e.relatedTarget as Node)) {
       setIsDragOver(false);
     }
   };
 
   const handleDrop = (e: DragEvent<HTMLDivElement>) => {
+    if (readOnly) return;
     e.preventDefault();
     setIsDragOver(false);
     const issueId = e.dataTransfer.getData("issueId");
@@ -107,7 +120,7 @@ const Column = ({ status, issues, onDrop }: ColumnProps) => {
       <div className="flex flex-col gap-2 flex-1">
         <AnimatePresence initial={false}>
           {issues.map((issue) => (
-            <Card key={issue.id} issue={issue} />
+            <Card key={issue.id} issue={issue} readOnly={readOnly} />
           ))}
         </AnimatePresence>
       </div>
@@ -117,10 +130,15 @@ const Column = ({ status, issues, onDrop }: ColumnProps) => {
 
 interface CardProps {
   issue: IssueListItem;
+  readOnly?: boolean;
 }
 
-const Card = ({ issue }: CardProps) => {
+const Card = ({ issue, readOnly = false }: CardProps) => {
   const handleDragStart = (e: DragEvent<HTMLDivElement>) => {
+    if (readOnly) {
+      e.preventDefault();
+      return;
+    }
     e.dataTransfer.setData("issueId", issue.id);
     e.dataTransfer.effectAllowed = "move";
   };
@@ -134,9 +152,11 @@ const Card = ({ issue }: CardProps) => {
       transition={{ duration: 0.15 }}
     >
       <div
-        draggable
+        draggable={!readOnly}
         onDragStart={handleDragStart}
-        className="rounded-md border border-border bg-card p-3 shadow-sm cursor-grab active:cursor-grabbing hover:shadow-md transition-shadow"
+        className={`rounded-md border border-border bg-card p-3 shadow-sm hover:shadow-md transition-shadow ${
+          readOnly ? "cursor-default" : "cursor-grab active:cursor-grabbing"
+        }`}
       >
         <div className="flex items-start gap-2">
           <span
