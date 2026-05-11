@@ -8,6 +8,7 @@ stages:
   - test
   - build
   - deploy
+  - smoke
 
 variables:
   ECR_REGISTRY: "261346517815.dkr.ecr.ap-south-2.amazonaws.com"
@@ -223,8 +224,7 @@ test:project-service:
   image:
     name: gcr.io/kaniko-project/executor:v1.23.2-debug
     entrypoint: [""]
-  rules:
-    - if: $CI_COMMIT_BRANCH == "main"
+
   before_script:
     - mkdir -p /kaniko/.docker
     - |
@@ -244,6 +244,12 @@ test:project-service:
 
 build:auth-service:
   <<: *build_template
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+      changes:
+        - auth-service/**/*
+        - shared/**/*
+        - .gitlab-ci.yml
   script:
     - /kaniko/executor
         --context "${CI_PROJECT_DIR}/auth-service"
@@ -255,6 +261,12 @@ build:auth-service:
 
 build:project-service:
   <<: *build_template
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+      changes:
+        - project-service/**/*
+        - shared/**/*
+        - .gitlab-ci.yml
   script:
     - /kaniko/executor
         --context "${CI_PROJECT_DIR}/project-service"
@@ -266,6 +278,12 @@ build:project-service:
 
 build:gateway:
   <<: *build_template
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+      changes:
+        - shared/**/*
+        - gateway/**/*
+        - .gitlab-ci.yml
   script:
     - /kaniko/executor
         --context "${CI_PROJECT_DIR}/gateway"
@@ -281,6 +299,9 @@ build:frontend:
 
   rules:
     - if: $CI_COMMIT_BRANCH == "main"
+      changes:
+        - frontend/**/*
+        - .gitlab-ci.yml
 
   before_script:
     - npm install -g vercel
@@ -318,6 +339,12 @@ deploy:ecs:
     - build:gateway
   rules:
     - if: $CI_COMMIT_BRANCH == "main"
+      changes:
+        - auth-service/**/*
+        - project-service/**/*
+        - gateway/**/*
+        - shared/**/*
+        - .gitlab-ci.yml
   script:
     - echo "Forcing new deployment to pull latest images..."
     - >-
@@ -350,6 +377,9 @@ deploy:frontend:
 
   rules:
     - if: $CI_COMMIT_BRANCH == "main"
+      changes:
+          - frontend/**/*
+          - .gitlab-ci.yml
 
   before_script:
     - npm install -g vercel
@@ -359,3 +389,63 @@ deploy:frontend:
 
     # Deploy prebuilt artifact
     - vercel deploy --prebuilt --prod --token=$VERCEL_TOKEN
+
+# ── Smoke Tests ───────────────────────────────────────────────────────
+# Runs after deployment succeeds.
+#
+# Purpose:
+#   1. Verify deployed services are reachable
+#   2. Catch broken deployments immediately
+#   3. Fail pipeline if production endpoints are unavailable
+#
+# Frontend:
+#   - Verifies Vercel deployment is reachable
+#
+# Backend:
+#   - Verifies API Gateway/ALB health endpoint is reachable
+#   - Confirms ECS deployment, networking, and routing are healthy
+
+smoke:frontend:
+  stage: smoke
+  image: curlimages/curl:latest
+
+  needs:
+    - deploy:frontend
+
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+      changes:
+        - frontend/**/*
+        - .gitlab-ci.yml
+
+  script:
+    - echo "Running frontend smoke test..."
+
+    # Verify frontend deployment is reachable
+    - curl --fail --silent --show-error https://frontend-coral-zeta-16.vercel.app/
+    - echo "Frontend smoke test passed."
+
+
+smoke:backend:
+  stage: smoke
+  image: curlimages/curl:latest
+
+  needs:
+    - deploy:ecs
+
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+      changes:
+        - auth-service/**/*
+        - project-service/**/*
+        - gateway/**/*
+        - shared/**/*
+        - .gitlab-ci.yml
+
+  script:
+    - echo "Running backend smoke test..."
+
+    # Verify gateway health endpoint is reachable
+    - curl --fail --silent --show-error http://issue-tracker-alb-1976496556.ap-south-2.elb.amazonaws.com/health
+
+    - echo "Backend smoke test passed."
