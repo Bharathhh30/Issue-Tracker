@@ -334,9 +334,12 @@ deploy:ecs:
     name: amazon/aws-cli:2.17.0
     entrypoint: [""]
   needs:
-    - build:auth-service
-    - build:project-service
-    - build:gateway
+    - job: build:auth-service
+      optional: true
+    - job: build:project-service
+      optional: true
+    - job: build:gateway
+      optional: true
   rules:
     - if: $CI_COMMIT_BRANCH == "main"
       changes:
@@ -431,7 +434,8 @@ smoke:backend:
   image: curlimages/curl:latest
 
   needs:
-    - deploy:ecs
+    - job: deploy:ecs
+      optional: true
 
   rules:
     - if: $CI_COMMIT_BRANCH == "main"
